@@ -178,7 +178,11 @@ def main():
     print('Built production candidate:',out,flush=True)
 
 def build_userspace(PROJECT,out,source,run,public=False):
-    br=['make','-C',str(source),'O='+str(out/'buildroot'),'BR2_EXTERNAL='+str(PROJECT/'buildroot')]
+    br_external=str(PROJECT/'buildroot')
+    extra_external=os.environ.get('Y2_EXTRA_BR2_EXTERNAL','').strip()
+    if extra_external:
+        br_external=br_external+os.pathsep+extra_external
+    br=['make','-C',str(source),'O='+str(out/'buildroot'),'BR2_EXTERNAL='+br_external]
     run(br+['y2_production_defconfig'],'buildroot-configure.log')
     if public:
         # Public codec set: SBC, AAC (fdk-aac-free), LDAC; no aptX/aptX HD.
@@ -189,6 +193,11 @@ def build_userspace(PROJECT,out,source,run,public=False):
         config=(out/'buildroot/.config').read_text()
         if 'BR2_PACKAGE_LIBFREEAPTX=y' in config or 'BR2_PACKAGE_Y2_CODEC_APTX=y' in config:
             raise SystemExit('public build: aptX still configured')
+    fragment=os.environ.get('Y2_BR2_CONFIG_FRAGMENT','').strip()
+    if fragment:
+        run([str(source/'support/kconfig/merge_config.sh'),'-m','-O',str(out/'buildroot'),
+             str(out/'buildroot/.config'),fragment],'buildroot-fragment.log')
+        run(br+['olddefconfig'],'buildroot-fragment.log')
     (out/'codec-variant').write_text(('public' if public else 'private')+'\n')
     # Buildroot never removes files of dropped or replaced packages from its
     # target directory (a reused workspace kept libfreeaptx and the full FDK
@@ -214,6 +223,8 @@ def build_userspace(PROJECT,out,source,run,public=False):
     stale=[name for name,key in inputs.items() if previous.get(name)!=key or not any((out/'buildroot/build').glob(name+'-*'))]
     stamp.unlink(missing_ok=True) # A failed build below must not look current.
     rebuild=['y2-connectivity','y2-gpu-check','y2-update','y2-mtp',*stale]
+    if 'BR2_PACKAGE_Y2_COMPANION=y' in (out/'buildroot/.config').read_text():
+        rebuild.append('y2-companion')
     if ppd and (out/'buildroot/build').is_dir():
         # Each package's view holds copies of its dependencies: a rebuilt
         # package must also rebuild everything that depends on it.
@@ -246,7 +257,7 @@ def expensive_package_inputs(PROJECT,out,public):
     # Any configuration, pinned input or Buildroot modernisation change
     # rebuilds them all. The git-describe lines change with every commit.
     config=''.join(line for line in (out/'buildroot/.config').read_text().splitlines(True)
-                   if not line.startswith(('# Buildroot ','BR2_EXTERNAL_Y2LINUX_VERSION=')))
+                   if not line.startswith(('# Buildroot ','BR2_EXTERNAL_Y2LINUX_VERSION=','BR2_EXTERNAL_Y2ALLEN_VERSION=')))
     common=[hashlib.sha256(config.encode()).hexdigest()]+[
         hashlib.sha256((PROJECT/name).read_bytes()).hexdigest() for name in
         ('buildroot/inputs.lock.json','tools/production/modernize_buildroot.py','tools/production/ffmpeg9.py','tools/production/build.py')]
