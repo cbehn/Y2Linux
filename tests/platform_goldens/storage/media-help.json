@@ -6,7 +6,7 @@
  "calls": [],
  "exit": 0,
  "stdout": [
-  "usage: y2-platform media [-h] [--holder {reborn,report,radiofw,usb}]",
+  "usage: y2-platform media [-h] [--holder {reborn,report,radiofw,usb,companion}]",
   "                         [--seconds SECONDS] [--release] [--json]",
   "                         [--confirm-cid CONFIRM_CID]",
   "                         {mount,unmount,check,status,reconcile,verify,format,grow,repair,write}",
@@ -16,7 +16,7 @@
   "",
   "options:",
   "  -h, --help            show this help message and exit",
-  "  --holder {reborn,report,radiofw,usb}",
+  "  --holder {reborn,report,radiofw,usb,companion}",
   "                        write only: who holds the window",
   "  --seconds SECONDS     write only: how long the card stays writable",
   "  --release             write only: end the holder's window",

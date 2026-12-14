@@ -151,6 +151,7 @@ impl Service {
         let mut update_check: Option<Child> = None;
         let mut reports: Option<Reports> = None;
         let (mut reconcile, mut verify) = (Run::default(), Run::default());
+        let mut wall_charge = Run::default();
         let (mut firmware_scan, mut firmware_ready): (Option<Child>, bool) = (None, false);
         let mut done = 0u64;
         while RUNNING.load(Ordering::SeqCst) {
@@ -234,6 +235,7 @@ impl Service {
                 if !settled {
                     application_drawn(root);
                 }
+                wall_charge = homelab_wall_charge(root, &value, wall_charge, before);
             }
             // Once no update waits for health (whose acknowledgement records the stage itself), the
             // stage follows Reborn's first frame within a pass instead of on the next maintenance pass

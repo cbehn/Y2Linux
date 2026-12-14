@@ -741,7 +741,8 @@
      "reborn",
      "report",
      "radiofw",
-     "usb"
+     "usb",
+     "companion"
     ],
     "default": "reborn",
     "required": false,
@@ -1008,6 +1009,53 @@
    },
    {
     "name": "--reborn",
+    "positional": false,
+    "type": "flag",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "nargs": 0,
+    "help": null
+   }
+  ],
+  "homelab": [
+   {
+    "name": "action",
+    "positional": true,
+    "type": "str",
+    "choices": [
+     "status",
+     "travel",
+     "cron",
+     "setup"
+    ],
+    "default": null,
+    "required": true,
+    "nargs": null,
+    "help": null
+   },
+   {
+    "name": "target",
+    "positional": true,
+    "type": "str",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "nargs": "?",
+    "help": null
+   },
+   {
+    "name": "value",
+    "positional": true,
+    "type": "str",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "nargs": "?",
+    "help": null
+   },
+   {
+    "name": "--probe",
     "positional": false,
     "type": "flag",
     "choices": null,
@@ -15380,6 +15428,402 @@
    "f_numbers": [],
    "env": [],
    "notes": "Bounded: limit 256 removals per call, depth ≤16, scandir order (unsorted). Any st_dev change refuses. Caller loops until Complete."
+  },
+  {
+   "group": "Y2Allen",
+   "command": "homelab",
+   "action": "status",
+   "handler": "commands::homelab::route",
+   "arguments": [
+    {
+     "name": "action",
+     "positional": true,
+     "type": "str",
+     "choices": [
+      "status",
+      "travel",
+      "cron",
+      "setup"
+     ],
+     "default": null,
+     "required": true,
+     "nargs": null,
+     "help": null
+    },
+    {
+     "name": "target",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "value",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "--probe",
+     "positional": false,
+     "type": "flag",
+     "choices": null,
+     "default": false,
+     "required": false,
+     "nargs": 0,
+     "help": null
+    }
+   ],
+   "exit_codes": [
+    {
+     "code": 0,
+     "when": "companion succeeded"
+    },
+    {
+     "code": 1,
+     "when": "companion or validation error"
+    }
+   ],
+   "stdout": {
+    "format": "JSON object from y2-companion",
+    "sort_keys": false,
+    "schema_id": null,
+    "top_level_keys": []
+   },
+   "reads": [
+    "/run/y2/setup-session.json",
+    "/run/y2/setup-server.pid"
+   ],
+   "writes": [
+    {
+     "path": "/run/y2/setup-server.pid",
+     "how": "fs::write",
+     "shape": "pid"
+    }
+   ],
+   "locks": [],
+   "timeouts": [],
+   "subprocesses": [
+    {
+     "argv": [
+      "/usr/sbin/y2-companion",
+      "status"
+     ],
+     "how": "command::run or detached Command",
+     "timeout": 15
+    }
+   ],
+   "trail_lines": [],
+   "signals": [],
+   "f_numbers": [],
+   "env": [],
+   "notes": [
+    "Relay y2-companion status --full [--probe] JSON"
+   ]
+  },
+  {
+   "group": "Y2Allen",
+   "command": "homelab",
+   "action": "travel",
+   "handler": "commands::homelab::route",
+   "arguments": [
+    {
+     "name": "action",
+     "positional": true,
+     "type": "str",
+     "choices": [
+      "status",
+      "travel",
+      "cron",
+      "setup"
+     ],
+     "default": null,
+     "required": true,
+     "nargs": null,
+     "help": null
+    },
+    {
+     "name": "target",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "value",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "--probe",
+     "positional": false,
+     "type": "flag",
+     "choices": null,
+     "default": false,
+     "required": false,
+     "nargs": 0,
+     "help": null
+    }
+   ],
+   "exit_codes": [
+    {
+     "code": 0,
+     "when": "companion succeeded"
+    },
+    {
+     "code": 1,
+     "when": "companion or validation error"
+    }
+   ],
+   "stdout": {
+    "format": "JSON object from y2-companion",
+    "sort_keys": false,
+    "schema_id": null,
+    "top_level_keys": []
+   },
+   "reads": [
+    "/run/y2/setup-session.json",
+    "/run/y2/setup-server.pid"
+   ],
+   "writes": [
+    {
+     "path": "/run/y2/setup-server.pid",
+     "how": "fs::write",
+     "shape": "pid"
+    }
+   ],
+   "locks": [],
+   "timeouts": [],
+   "subprocesses": [
+    {
+     "argv": [
+      "/usr/sbin/y2-companion",
+      "travel"
+     ],
+     "how": "command::run or detached Command",
+     "timeout": 15
+    }
+   ],
+   "trail_lines": [],
+   "signals": [],
+   "f_numbers": [],
+   "env": [],
+   "notes": [
+    "Relay y2-companion travel <status|on|off> and toggle Wi-Fi via y2-radio"
+   ]
+  },
+  {
+   "group": "Y2Allen",
+   "command": "homelab",
+   "action": "cron",
+   "handler": "commands::homelab::route",
+   "arguments": [
+    {
+     "name": "action",
+     "positional": true,
+     "type": "str",
+     "choices": [
+      "status",
+      "travel",
+      "cron",
+      "setup"
+     ],
+     "default": null,
+     "required": true,
+     "nargs": null,
+     "help": null
+    },
+    {
+     "name": "target",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "value",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "--probe",
+     "positional": false,
+     "type": "flag",
+     "choices": null,
+     "default": false,
+     "required": false,
+     "nargs": 0,
+     "help": null
+    }
+   ],
+   "exit_codes": [
+    {
+     "code": 0,
+     "when": "companion succeeded"
+    },
+    {
+     "code": 1,
+     "when": "companion or validation error"
+    }
+   ],
+   "stdout": {
+    "format": "JSON object from y2-companion",
+    "sort_keys": false,
+    "schema_id": null,
+    "top_level_keys": []
+   },
+   "reads": [
+    "/run/y2/setup-session.json",
+    "/run/y2/setup-server.pid"
+   ],
+   "writes": [
+    {
+     "path": "/run/y2/setup-server.pid",
+     "how": "fs::write",
+     "shape": "pid"
+    }
+   ],
+   "locks": [],
+   "timeouts": [],
+   "subprocesses": [
+    {
+     "argv": [
+      "/usr/sbin/y2-companion",
+      "cron"
+     ],
+     "how": "command::run or detached Command",
+     "timeout": 15
+    }
+   ],
+   "trail_lines": [],
+   "signals": [],
+   "f_numbers": [],
+   "env": [],
+   "notes": [
+    "Relay y2-companion cron <list|toggle|run> [line]"
+   ]
+  },
+  {
+   "group": "Y2Allen",
+   "command": "homelab",
+   "action": "setup",
+   "handler": "commands::homelab::route",
+   "arguments": [
+    {
+     "name": "action",
+     "positional": true,
+     "type": "str",
+     "choices": [
+      "status",
+      "travel",
+      "cron",
+      "setup"
+     ],
+     "default": null,
+     "required": true,
+     "nargs": null,
+     "help": null
+    },
+    {
+     "name": "target",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "value",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "--probe",
+     "positional": false,
+     "type": "flag",
+     "choices": null,
+     "default": false,
+     "required": false,
+     "nargs": 0,
+     "help": null
+    }
+   ],
+   "exit_codes": [
+    {
+     "code": 0,
+     "when": "companion succeeded"
+    },
+    {
+     "code": 1,
+     "when": "companion or validation error"
+    }
+   ],
+   "stdout": {
+    "format": "JSON object from y2-companion",
+    "sort_keys": false,
+    "schema_id": null,
+    "top_level_keys": []
+   },
+   "reads": [
+    "/run/y2/setup-session.json",
+    "/run/y2/setup-server.pid"
+   ],
+   "writes": [
+    {
+     "path": "/run/y2/setup-server.pid",
+     "how": "fs::write",
+     "shape": "pid"
+    }
+   ],
+   "locks": [],
+   "timeouts": [],
+   "subprocesses": [
+    {
+     "argv": [
+      "/usr/sbin/y2-companion",
+      "setup"
+     ],
+     "how": "command::run or detached Command",
+     "timeout": 15
+    }
+   ],
+   "trail_lines": [],
+   "signals": [],
+   "f_numbers": [],
+   "env": [],
+   "notes": [
+    "Manage detached y2-companion setup HTTP server and /run/y2/setup-session.json"
+   ]
   }
  ]
 }

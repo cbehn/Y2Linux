@@ -331,7 +331,7 @@ fn help_texts() {
     );
     assert_eq!(
         help(Some(command("media"))),
-        "usage: y2-platform media [-h] [--holder {reborn,report,radiofw,usb}]\n\
+        "usage: y2-platform media [-h] [--holder {reborn,report,radiofw,usb,companion}]\n\
          \x20                        [--seconds SECONDS] [--release] [--json]\n\
          \x20                        [--confirm-cid CONFIRM_CID]\n\
          \x20                        {mount,unmount,check,status,reconcile,verify,format,grow,repair,write}\n\
@@ -341,7 +341,7 @@ fn help_texts() {
          \n\
          options:\n\
          \x20 -h, --help            show this help message and exit\n\
-         \x20 --holder {reborn,report,radiofw,usb}\n\
+         \x20 --holder {reborn,report,radiofw,usb,companion}\n\
          \x20                       write only: who holds the window\n\
          \x20 --seconds SECONDS     write only: how long the card stays writable\n\
          \x20 --release             write only: end the holder's window\n\

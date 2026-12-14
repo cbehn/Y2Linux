@@ -15,6 +15,7 @@ pub mod workload;
 // The remaining port groups, one module each, each with its own `route`.
 pub mod connectivity;
 pub mod devices;
+pub mod homelab;
 pub mod observation;
 pub mod power;
 pub mod reports;
@@ -74,6 +75,7 @@ pub fn route(args: &[&str]) -> Option<Command> {
                 .or_else(|| reports::route(args))
                 .or_else(|| power::route(args))
                 .or_else(|| suspend::route(args))
+                .or_else(|| homelab::route(args))
         }
     })
 }

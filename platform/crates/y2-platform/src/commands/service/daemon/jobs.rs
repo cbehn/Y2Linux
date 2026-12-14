@@ -289,3 +289,52 @@ pub(super) fn radio_firmware(
 pub(super) fn remember_time(root: &Root) -> Result<(), Failure> {
     time::remember_floor(root, true).map(drop)
 }
+
+/// Spawn `y2-companion event wall-charge` in its own process when online on a wall charger.
+pub(super) fn homelab_wall_charge(
+    root: &Root,
+    network: &crate::commands::observation::snapshot::Wifi,
+    mut run: Run,
+    now: f64,
+) -> Run {
+    if !root.is_real() || !std::path::Path::new("/usr/sbin/y2-companion").is_file() {
+        return run;
+    }
+    match poll(&mut run.process, now, Some(600.0)) {
+        Slot::Running => return run,
+        Slot::Ended | Slot::Overrun => run.retry_at = now + 60.0,
+        Slot::Empty => {}
+    }
+    if now < run.retry_at || network.state != "Online" {
+        return run;
+    }
+    if root
+        .read("/sys/class/power_supply/y2-usb-presence/online")
+        .as_deref()
+        != Some("1")
+    {
+        return run;
+    }
+    let host_usb = root.glob("/sys/class/udc/*").iter().any(|u| {
+        y2p_core::root::read(&u.join("state"), y2p_core::root::READ_LIMIT).as_deref()
+            == Some("configured")
+    });
+    if host_usb {
+        return run;
+    }
+    if root
+        .read("/run/y2/travel-mode.json")
+        .is_some_and(|raw| raw.contains("true"))
+    {
+        return run;
+    }
+    if let Ok(child) = process::spawn(
+        root,
+        &["/usr/sbin/y2-companion", "event", "wall-charge"],
+        Start::Service,
+    ) {
+        run.process = Some((child, now));
+        run.retry_at = now + 60.0;
+    }
+    run
+}

@@ -93,7 +93,7 @@ index 02b1608..1c3bbbb 100644
  	int i;
  
 +	const char *name=strrchr(path, '/');
-+	if (name && !strncmp(name+1, ".y2-mtp-", 8)) return 0;
++	if (name && (!strncmp(name+1, ".y2-mtp-", 8) || !strcmp(name+1, ".gift_vault") || !strcmp(name+1, ".staging"))) return 0;
  	memset(&fileStat,0,sizeof(struct stat64));
 -	if( !stat64 (path, &fileStat) )
 +	if( !y2_stat (path, &fileStat) )

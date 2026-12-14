@@ -296,6 +296,7 @@ pub fn ntp_event(root: &Root, event: &str) -> Outcome {
         atomic_json(&directory.join("time-last.json"), &value, true)?;
     }
     value.rtc_write = rtc_write(root);
+    crate::commands::homelab::spawn_event(root, "ntp-sync");
     Reply::unsorted(&value, 0)
 }
 

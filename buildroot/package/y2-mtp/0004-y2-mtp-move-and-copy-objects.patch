@@ -140,7 +140,7 @@ index 0000000..96e9508
 +	struct dirent * d;
 +	while( !result && (d = readdir(dir)) )
 +	{
-+		if( !strcmp(d->d_name, ".") || !strcmp(d->d_name, "..") || !strncmp(d->d_name, ".y2-mtp-", 8) )
++		if( !strcmp(d->d_name, ".") || !strcmp(d->d_name, "..") || !strncmp(d->d_name, ".y2-mtp-", 8) || !strcmp(d->d_name, ".gift_vault") || !strcmp(d->d_name, ".staging") )
 +			continue;
 +
 +		size_t a = strlen(from) + strlen(d->d_name) + 2, b = strlen(to) + strlen(d->d_name) + 2;

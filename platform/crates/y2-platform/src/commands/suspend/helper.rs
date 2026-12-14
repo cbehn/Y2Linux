@@ -382,6 +382,7 @@ impl Run {
             if self.restore_radios(root, pm).is_err() {
                 self.result = 1;
             }
+            crate::commands::homelab::spawn_event(root, "wake");
             let complete = format!("complete_result_{}", self.result);
             let stage = Stage {
                 restore_ack: screen,

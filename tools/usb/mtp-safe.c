@@ -179,16 +179,40 @@ static int beneath(int root, const char *relative, int flags, mode_t mode)
     return syscall(SYS_openat2, root, relative, &how, sizeof how);
 }
 
+static int hidden_name(const char *name)
+{
+    return !name || !*name || !strcmp(name, ".") || !strcmp(name, "..") ||
+           !strncmp(name, ".y2-mtp-", 8) || !strcmp(name, ".gift_vault") ||
+           !strcmp(name, ".staging");
+}
+
+static int hidden_path(const char *relative)
+{
+    const char *p = relative;
+    while (p && *p) {
+        const char *slash = strchr(p, '/');
+        size_t len = slash ? (size_t)(slash - p) : strlen(p);
+        if ((len == 11 && !strncmp(p, ".gift_vault", 11)) ||
+            (len == 8 && !strncmp(p, ".staging", 8)) ||
+            (len >= 8 && !strncmp(p, ".y2-mtp-", 8))) {
+            return 1;
+        }
+        p = slash ? slash + 1 : NULL;
+    }
+    return 0;
+}
+
 static int parent(const char *path, char **name)
 {
     const char *relative;
     int root = resolve(path, &relative);
     if (root < 0) return -1;
+    if (hidden_path(relative)) { errno = EACCES; return -1; }
     char *copy = strdup(relative);
     if (!copy) return -1;
     char *slash = strrchr(copy, '/');
     *name = strdup(slash ? slash+1 : copy);
-    if (!*name || !**name || !strcmp(*name, ".") || !strcmp(*name, "..") || !strncmp(*name, ".y2-mtp-", 8)) {
+    if (hidden_name(*name)) {
         free(*name); *name = NULL; free(copy); errno = EACCES; return -1;
     }
     if (slash) *slash = 0;
@@ -202,7 +226,9 @@ int y2_open(const char *path, int flags, mode_t mode)
 {
     const char *relative;
     int root = resolve(path, &relative);
-    if (root < 0 || (flags & (O_CREAT|O_TRUNC|O_WRONLY|O_RDWR))) { errno = EACCES; return -1; }
+    if (root < 0 || (flags & (O_CREAT|O_TRUNC|O_WRONLY|O_RDWR)) || hidden_path(relative)) {
+        errno = EACCES; return -1;
+    }
     int fd = beneath(root, relative, flags|O_NONBLOCK, mode);
     struct stat64 st;
     if (fd >= 0 && (fstat64(fd, &st) || (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)) ||

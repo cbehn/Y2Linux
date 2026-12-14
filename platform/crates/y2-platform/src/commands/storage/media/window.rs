@@ -27,7 +27,7 @@ use y2p_core::{
 pub(super) const PROTECT_OFF: &str = "/data/system/platform/sd-always-writable"; // owner switch: the old rw mount
 pub(super) const SD_WRITE: &str = "/run/y2/sd-write.json";
 const WRITE_HOLD_MAX: i64 = 600;
-const WRITE_HOLDERS: [&str; 4] = ["usb", "reborn", "report", "radiofw"];
+const WRITE_HOLDERS: [&str; 5] = ["usb", "reborn", "report", "radiofw", "companion"];
 
 /// Holder → monotonic end time.
 type Holders = BTreeMap<String, f64>;

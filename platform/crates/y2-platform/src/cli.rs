@@ -283,7 +283,7 @@ pub const COMMANDS: &[Command] = &[
         positional("action").choices(&[
             "mount", "unmount", "check", "status", "reconcile", "verify", "format", "grow", "repair", "write",
         ]),
-        option("--holder").choices(&["reborn", "report", "radiofw", "usb"]).default(Default::Str("reborn"))
+        option("--holder").choices(&["reborn", "report", "radiofw", "usb", "companion"]).default(Default::Str("reborn"))
             .help("write only: who holds the window"),
         int_option("--seconds", 60).help("write only: how long the card stays writable"),
         flag("--release").help("write only: end the holder's window"),
@@ -321,6 +321,12 @@ pub const COMMANDS: &[Command] = &[
         flag("--pss"),
         flag("--reborn"),
     ]),
+    command("homelab", &[
+        positional("action").choices(&["status", "travel", "cron", "setup"]),
+        optional(positional("target")),
+        optional(positional("value")),
+        flag("--probe"),
+    ]).help("Y2Allen companion IPC bridge"),
 ];
 
 /// What a command line asks for.
