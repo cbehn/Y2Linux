@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "name": "stable",
-  "manifest_url": "https://github.com/SchulzCode/Y2Linux/releases/latest/download/manifest.json",
-  "index_url": "https://github.com/SchulzCode/Y2Linux/releases/latest/download/releases.json",
-  "release_url": "https://github.com/SchulzCode/Y2Linux/releases/download/{tag}/manifest.json",
+  "manifest_url": "https://github.com/cbehn/Y2Allen/releases/latest/download/manifest.json",
+  "index_url": "https://github.com/cbehn/Y2Allen/releases/latest/download/releases.json",
+  "release_url": "https://github.com/cbehn/Y2Allen/releases/download/{tag}/manifest.json",
   "allowed_redirect_hosts": [
     "github.com",
     "objects.githubusercontent.com",

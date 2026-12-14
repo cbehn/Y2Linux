@@ -2,20 +2,20 @@
   "schema": 1,
   "keys": [
     {
-      "id": "platform-v1-development-20260923",
+      "id": "y2allen-development-20261213",
       "purpose": "development",
       "status": "active",
-      "public_key_hex": "7fc854750abbc8a94104832207db767fbc433eaf855b21c16006d8f296fa03e2",
+      "public_key_hex": "e46f30029e0cac9a16dd757814134b05f3df957ae31daca4fd9c15ca254d9af2",
       "minimum_sequence": 1,
       "maximum_sequence": 2147483647,
       "allow_downgrade": true
     },
     {
-      "id": "platform-v1-release-20261015",
+      "id": "y2allen-release-20261213",
       "purpose": "release",
       "status": "active",
-      "public_key_hex": "eb4ea600d34563f047fa6654380ef4e35ba32c7418209e749b2b7e326ef31e09",
-      "minimum_sequence": 3500,
+      "public_key_hex": "8c25ae65fd4552c07405b0b1a50b304d6a6293670cc381fc6ea996012b099b8b",
+      "minimum_sequence": 22700,
       "maximum_sequence": 2147483647,
       "allow_downgrade": false
     }
