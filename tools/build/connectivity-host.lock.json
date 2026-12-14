@@ -7,9 +7,9 @@
       "sha256": "86cf2b3f8aa3b1092cb3225fcc8179fc1229d178aa126266cfeadfda09487dc2"
     },
     {
-      "name": "libcrypto3-3.5.9-r1.apk",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.9-r1.apk",
-      "sha256": "042026082cc9bc7872d1baa81755c50efa70b05f03b5369fdc5f0a1303009720"
+      "name": "libcrypto3-3.5.10-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk",
+      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817"
     },
     {
       "name": "libintl-1.0-r0.apk",
@@ -17,14 +17,14 @@
       "sha256": "cb03919cba5624b5e8759d04f3b31913b02585355988b914bc31de4746ff5ef6"
     },
     {
-      "name": "libssl3-3.5.9-r1.apk",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.9-r1.apk",
-      "sha256": "18c5778cbe52e1991303f8531970b05d4e6e036ea08349322f7422f42a689dc7"
+      "name": "libssl3-3.5.10-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
+      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4"
     },
     {
-      "name": "openssl-dev-3.5.9-r1.apk",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-dev-3.5.9-r1.apk",
-      "sha256": "6a5734c3a00cf03aaa9cb0f4ff8c6d12d3b0c0c5f1490a3491eaf13a16ae044c"
+      "name": "openssl-dev-3.5.10-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-dev-3.5.10-r0.apk",
+      "sha256": "6f9fcaff7887ca5bb899b3007c2460a0f2dcc9bfd904a9d065a9a740f7ee32dd"
     },
     {
       "name": "pkgconf-2.5.1-r0.apk",
@@ -34,10 +34,10 @@
   ],
   "replace_packages": {
     "findutils": "4.10.0-r1",
-    "libcrypto3": "3.5.9-r1",
+    "libcrypto3": "3.5.10-r0",
     "libintl": "1.0-r0",
-    "libssl3": "3.5.9-r1",
-    "openssl-dev": "3.5.9-r1",
+    "libssl3": "3.5.10-r0",
+    "openssl-dev": "3.5.10-r0",
     "pkgconf": "2.5.1-r0"
   }
 }
