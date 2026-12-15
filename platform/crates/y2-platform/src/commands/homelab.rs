@@ -1,4 +1,4 @@
-//! Thin Y2Allen companion IPC bridge (`y2-platform homelab <status|travel|cron|setup>`).
+//! Thin Y2Allen companion IPC bridge (`y2-platform homelab <status|travel|cron|setup|tailscale|ssh>`).
 // SPDX-License-Identifier: GPL-2.0-only
 use super::Command;
 use crate::reply::{Failure, Outcome, Reply};
@@ -34,7 +34,7 @@ pub fn route(args: &[&str]) -> Option<Command> {
     let ["homelab", action, rest @ ..] = args else {
         return None;
     };
-    if !["status", "travel", "cron", "setup"].contains(action) {
+    if !["status", "travel", "cron", "setup", "tailscale", "ssh"].contains(action) {
         return None;
     }
     let (probe, pos) = match rest.split_last() {
@@ -64,6 +64,8 @@ fn run(
         "travel" => run_travel(root, target.unwrap_or("status")),
         "cron" => run_cron(root, target.unwrap_or("list"), value),
         "setup" => run_setup(root, target.unwrap_or("status"), value),
+        "tailscale" => run_tailscale(root, target.unwrap_or("status")),
+        "ssh" => run_ssh(root, target.unwrap_or("status"), value),
         _ => Err(Failure::value("unknown_homelab_action")),
     }
 }
@@ -119,6 +121,26 @@ fn run_setup(root: &Root, action: &str, mode: Option<&str>) -> Outcome {
         "stop" => setup_stop(root),
         "status" => setup_status(root),
         _ => Err(Failure::value("setup_action_invalid")),
+    }
+}
+
+fn run_tailscale(root: &Root, action: &str) -> Outcome {
+    let timeout = match action {
+        "status" | "cancel" | "disable" => 5.0,
+        "enable" | "login" | "logout" => 15.0,
+        _ => return Err(Failure::value("tailscale_action_invalid")),
+    };
+    relay_companion(root, &[COMPANION, "tailscale", action], timeout)
+}
+
+fn run_ssh(root: &Root, action: &str, value: Option<&str>) -> Outcome {
+    match (action, value) {
+        ("status", None) => relay_companion(root, &[COMPANION, "ssh", "status"], 5.0),
+        ("enable", None) => relay_companion(root, &[COMPANION, "ssh", "enable"], 10.0),
+        ("disable", None) => relay_companion(root, &[COMPANION, "ssh", "disable"], 5.0),
+        ("auto-off", Some(val)) => relay_companion(root, &[COMPANION, "ssh", "auto-off", val], 5.0),
+        ("clear-keys", None) => relay_companion(root, &[COMPANION, "ssh", "clear-keys"], 5.0),
+        _ => Err(Failure::value("ssh_arguments_invalid")),
     }
 }
 

@@ -322,7 +322,7 @@ pub const COMMANDS: &[Command] = &[
         flag("--reborn"),
     ]),
     command("homelab", &[
-        positional("action").choices(&["status", "travel", "cron", "setup"]),
+        positional("action").choices(&["status", "travel", "cron", "setup", "tailscale", "ssh"]),
         optional(positional("target")),
         optional(positional("value")),
         flag("--probe"),
