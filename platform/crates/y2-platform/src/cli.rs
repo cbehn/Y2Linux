@@ -322,9 +322,18 @@ pub const COMMANDS: &[Command] = &[
         flag("--reborn"),
     ]),
     command("homelab", &[
-        positional("action").choices(&["status", "travel", "cron", "setup", "tailscale", "ssh"]),
+        positional("action").choices(&[
+            "status",
+            "travel",
+            "cron",
+            "setup",
+            "tailscale",
+            "ssh",
+            "navidrome",
+        ]),
         optional(positional("target")),
         optional(positional("value")),
+        optional(positional("extra")),
         flag("--probe"),
     ]).help("Y2Allen companion IPC bridge"),
 ];

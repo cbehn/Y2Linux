@@ -1,4 +1,4 @@
-//! Thin Y2Allen companion IPC bridge (`y2-platform homelab <status|travel|cron|setup|tailscale|ssh>`).
+//! Thin Y2Allen companion IPC bridge (`y2-platform homelab <status|travel|cron|setup|tailscale|ssh|navidrome>`).
 // SPDX-License-Identifier: GPL-2.0-only
 use super::Command;
 use crate::reply::{Failure, Outcome, Reply};
@@ -33,26 +33,44 @@ pub(crate) fn spawn_event(root: &Root, event: &str) {
         .spawn();
 }
 
-/// Route canonical `homelab <action> [target] [value] [--probe]` invocations.
+/// Route canonical `homelab <action> [target] [value] [extra] [--probe]` invocations.
 pub fn route(args: &[&str]) -> Option<Command> {
     let ["homelab", action, rest @ ..] = args else {
         return None;
     };
-    if !["status", "travel", "cron", "setup", "tailscale", "ssh"].contains(action) {
+    if ![
+        "status",
+        "travel",
+        "cron",
+        "setup",
+        "tailscale",
+        "ssh",
+        "navidrome",
+    ]
+    .contains(action)
+    {
         return None;
     }
     let (probe, pos) = match rest.split_last() {
         Some((&"--probe", head)) => (true, head),
         _ => (false, rest),
     };
-    if pos.len() > 2 {
+    if pos.len() > 3 {
         return None;
     }
     let action = (*action).to_string();
     let target = pos.first().map(|s| (*s).to_string());
     let value = pos.get(1).map(|s| (*s).to_string());
+    let extra = pos.get(2).map(|s| (*s).to_string());
     Some(Box::new(move |root| {
-        run(root, &action, target.as_deref(), value.as_deref(), probe)
+        run(
+            root,
+            &action,
+            target.as_deref(),
+            value.as_deref(),
+            extra.as_deref(),
+            probe,
+        )
     }))
 }
 
@@ -61,9 +79,10 @@ fn run(
     action: &str,
     target: Option<&str>,
     value: Option<&str>,
+    extra: Option<&str>,
     probe: bool,
 ) -> Outcome {
-    match run_inner(root, action, target, value, probe) {
+    match run_inner(root, action, target, value, extra, probe) {
         Ok(reply) => Ok(reply),
         Err(error) => Reply::unsorted(
             &Object::new()
@@ -79,6 +98,7 @@ fn run_inner(
     action: &str,
     target: Option<&str>,
     value: Option<&str>,
+    extra: Option<&str>,
     probe: bool,
 ) -> Outcome {
     match action {
@@ -88,6 +108,7 @@ fn run_inner(
         "setup" => run_setup(root, target.unwrap_or("status"), value),
         "tailscale" => run_tailscale(root, target.unwrap_or("status")),
         "ssh" => run_ssh(root, target.unwrap_or("status"), value),
+        "navidrome" => run_navidrome(root, target.unwrap_or("status"), value, extra),
         _ => Err(Failure::value("unknown_homelab_action")),
     }
 }
@@ -181,6 +202,22 @@ fn run_ssh(root: &Root, action: &str, value: Option<&str>) -> Outcome {
         ("auto-off", Some(val)) => relay_companion(root, &[COMPANION, "ssh", "auto-off", val], 5.0),
         ("clear-keys", None) => relay_companion(root, &[COMPANION, "ssh", "clear-keys"], 5.0),
         _ => Err(Failure::value("ssh_arguments_invalid")),
+    }
+}
+
+fn run_navidrome(root: &Root, action: &str, arg1: Option<&str>, arg2: Option<&str>) -> Outcome {
+    match (action, arg1, arg2) {
+        ("status", None, None) => relay_companion(root, &[COMPANION, "navidrome", "status"], 10.0),
+        ("set", Some(key), Some(val)) => {
+            relay_companion(root, &[COMPANION, "navidrome", "set", key, val], 5.0)
+        }
+        ("plan", None, None) => relay_companion(root, &[COMPANION, "navidrome", "plan"], 30.0),
+        ("start", mode_opt, None) => {
+            let mode = mode_opt.unwrap_or("normal");
+            relay_companion(root, &[COMPANION, "navidrome", "start", mode], 10.0)
+        }
+        ("cancel", None, None) => relay_companion(root, &[COMPANION, "navidrome", "cancel"], 5.0),
+        _ => Err(Failure::value("navidrome_arguments_invalid")),
     }
 }
 
@@ -282,5 +319,30 @@ mod tests {
             extract_companion_error(None, Some("command_timeout")),
             "Companion command timed out"
         );
+    }
+
+    #[test]
+    fn navidrome_routes_set_and_plan_with_expected_args() {
+        let dir = std::env::temp_dir().join(format!("y2-homelab-nav-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let root = Root::fixture(&dir).with_answers(vec![(
+            vec![
+                COMPANION.to_string(),
+                "navidrome".to_string(),
+                "set".to_string(),
+                "tier1_percent".to_string(),
+                "60".to_string(),
+            ],
+            CmdOutcome {
+                ok: true,
+                reason: None,
+                output: Some(r#"{"tier1_percent":60}"#.to_string()),
+            },
+        )]);
+        let cmd = route(&["homelab", "navidrome", "set", "tier1_percent", "60"]).expect("route");
+        let reply = cmd(&root).expect("navidrome set reply");
+        assert_eq!(reply.code, 0);
+        assert!(reply.stdout.contains("\"tier1_percent\":60"));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

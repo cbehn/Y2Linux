@@ -1029,7 +1029,8 @@
      "cron",
      "setup",
      "tailscale",
-     "ssh"
+     "ssh",
+     "navidrome"
     ],
     "default": null,
     "required": true,
@@ -1048,6 +1049,16 @@
    },
    {
     "name": "value",
+    "positional": true,
+    "type": "str",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "nargs": "?",
+    "help": null
+   },
+   {
+    "name": "extra",
     "positional": true,
     "type": "str",
     "choices": null,
@@ -16037,6 +16048,126 @@
    "env": [],
    "notes": [
     "Relay y2-companion ssh <status|enable|disable|auto-off|clear-keys> [value]"
+   ]
+  },
+  {
+   "group": "Y2Allen",
+   "command": "homelab",
+   "action": "navidrome",
+   "handler": "commands::homelab::route",
+   "arguments": [
+    {
+     "name": "action",
+     "positional": true,
+     "type": "str",
+     "choices": [
+      "status",
+      "travel",
+      "cron",
+      "setup",
+      "tailscale",
+      "ssh",
+      "navidrome"
+     ],
+     "default": null,
+     "required": true,
+     "nargs": null,
+     "help": null
+    },
+    {
+     "name": "target",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "value",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "extra",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "--probe",
+     "positional": false,
+     "type": "flag",
+     "choices": null,
+     "default": false,
+     "required": false,
+     "nargs": 0,
+     "help": null
+    }
+   ],
+   "exit_codes": [
+    {
+     "code": 0,
+     "when": "companion succeeded"
+    },
+    {
+     "code": 1,
+     "when": "companion or validation error"
+    }
+   ],
+   "stdout": {
+    "format": "JSON object from y2-companion",
+    "sort_keys": false,
+    "schema_id": null,
+    "top_level_keys": []
+   },
+   "reads": [
+    "/data/navidrome/config.toml",
+    "/data/navidrome/sync_state.json",
+    "/data/navidrome/last_sync.json",
+    "/run/y2/navidrome-sync.json",
+    "/run/y2/navidrome-sync.pid"
+   ],
+   "writes": [
+    {
+     "path": "/data/navidrome/config.toml",
+     "how": "companion",
+     "shape": "toml"
+    },
+    {
+     "path": "/data/navidrome/sync_state.json",
+     "how": "companion",
+     "shape": "json"
+    }
+   ],
+   "locks": [],
+   "timeouts": [],
+   "subprocesses": [
+    {
+     "argv": [
+      "/usr/sbin/y2-companion",
+      "navidrome"
+     ],
+     "how": "command::run_with",
+     "timeout": 30
+    }
+   ],
+   "trail_lines": [],
+   "signals": [],
+   "f_numbers": [],
+   "env": [],
+   "notes": [
+    "Relay y2-companion navidrome <status|set|plan|start|cancel> [args...]"
    ]
   }
  ]
