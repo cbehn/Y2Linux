@@ -15,4 +15,8 @@ export PKG_CONFIG_SYSROOT_DIR=$sysroot
 export PKG_CONFIG_LIBDIR=$sysroot/usr/lib/pkgconfig:$sysroot/usr/share/pkgconfig
 export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_RUSTFLAGS='-C target-cpu=cortex-a7 -C link-arg=-Wl,-z,relro,-z,now'
 cd "$repo"
-exec cargo build --workspace --release --locked --offline --target armv7-unknown-linux-gnueabihf
+set -- --workspace --release --locked --offline --target armv7-unknown-linux-gnueabihf
+if [ -n "${Y2_CARGO_VENDOR_DIR:-}" ]; then
+	set -- "$@" --config "source.vendored-sources.directory=\"${Y2_CARGO_VENDOR_DIR}\""
+fi
+exec cargo build "$@"

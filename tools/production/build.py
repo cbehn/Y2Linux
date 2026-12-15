@@ -94,6 +94,20 @@ def report_upload_key(out, source=None):
     print('reports: upload key included', flush=True)
     return True
 
+def kernel_inputs_hash(project,rev='HEAD'):
+    """Hash kernel, initramfs, and pinned kernel archive inputs at rev."""
+    def rev_parse(spec):
+        return subprocess.check_output(['git','rev-parse',spec],cwd=project,text=True).strip()
+    h=hashlib.sha256()
+    for path in ('kernel','initramfs','tools/build/dev_observer.sh','tools/build/check_config.py'):
+        h.update(f'{path}:{rev_parse(f"{rev}:{path}")}\n'.encode())
+    lock=json.loads(subprocess.check_output(['git','show',f'{rev}:tools/build/inputs.lock.json'],cwd=project,text=True))
+    h.update(f'linux_commit:{lock["linux_commit"]}\n'.encode())
+    for item in lock.get('base_archives',[]):
+        if item.get('name','').startswith('linux-'):
+            h.update(f'{item["name"]}:{item["sha256"]}\n'.encode())
+    return h.hexdigest()
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output',default='out/y2linux-platform-v1-build')
@@ -141,7 +155,25 @@ def main():
     config=out/'buildroot/.config'
     if a.resume and not a.reuse_userspace and config.exists() and 'BR2_PER_PACKAGE_DIRECTORIES=y' not in config.read_text():
         p.error('this build folder predates per-package directories; start a clean build (no --resume)')
-    if a.resume in ('buildroot','artifacts') and (not (out/'kernel-source-commit').exists() or (out/'kernel-source-commit').read_text().strip()!=commit):p.error('kernel source commit changed; resume kernel first')
+    if a.resume in ('buildroot','artifacts'):
+        k_hash=kernel_inputs_hash(PROJECT,'HEAD')
+        k_file=out/'kernel-inputs.sha256'
+        k_commit_file=out/'kernel-source-commit'
+        k_valid=(out/'kernel').is_dir() and (out/'y2-observer').is_file()
+        if k_valid and k_file.exists() and k_file.read_text().strip()==k_hash:
+            pass
+        elif k_valid and k_commit_file.exists():
+            try:
+                old_hash=kernel_inputs_hash(PROJECT,k_commit_file.read_text().strip())
+                k_valid=(old_hash==k_hash)
+            except subprocess.CalledProcessError:
+                k_valid=False
+        else:
+            k_valid=False
+        if not k_valid:
+            p.error('kernel inputs changed; resume kernel first')
+        k_commit_file.write_text(commit+'\n')
+        k_file.write_text(k_hash+'\n')
     (out/'versions.json').write_text(json.dumps(versions,indent=2)+'\n')
     environment(PROJECT)
     if not a.reuse_userspace:source,lock=buildroot_source(PROJECT)
@@ -165,6 +197,7 @@ def main():
     if stage<=0:
         run(builder+['sh','-c','make -C /src O=/build/kernel KCONFIG_ALLCONFIG=/project/kernel/config/production.config allnoconfig && python3 /project/tools/build/check_config.py /build/kernel/.config /project/kernel/config/production.config && make -C /src O=/build/kernel -j'+JOBS+' Image zImage modules && sh /project/tools/build/dev_observer.sh'],'kernel-build.log')
         (out/'kernel-source-commit').write_text(commit+'\n')
+        (out/'kernel-inputs.sha256').write_text(kernel_inputs_hash(PROJECT,'HEAD')+'\n')
     if stage<=1:
         if a.reuse_userspace:
             run(builder+['python3','/project/tools/production/boot_update.py','--stage-userspace',
@@ -265,6 +298,7 @@ def expensive_package_inputs(PROJECT,out,public):
     def key(*parts):
         return hashlib.sha256('\n'.join([*common,*parts]).encode()).hexdigest()
     return {
+        'y2-platform':key(git(PROJECT,'HEAD:platform'),git(PROJECT,'HEAD:buildroot/package/y2-platform')),
         # REBORN_BUILD_ID is the Reborn commit; reborn-splash.c and the
         # package's install files live in this repository.
         'reborn':key(git(REBORN,'HEAD'),git(PROJECT,'HEAD:buildroot/package/reborn'),

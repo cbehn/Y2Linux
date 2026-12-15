@@ -19,9 +19,13 @@ Y2_PLATFORM_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = --exclude=/target
 Y2_PLATFORM_REDISTRIBUTE = NO
 # y2-radiod talks to BlueZ and BlueALSA through libdbus (the dbus crate, as Reborn).
 Y2_PLATFORM_DEPENDENCIES = dbus host-pkgconf
+Y2_PLATFORM_LOCAL_CACHE = $(filter 1,$(Y2_LOCAL_CARGO_CACHE))
+Y2_PLATFORM_TARGET_DIR = $(if $(Y2_PLATFORM_LOCAL_CACHE),$(abspath $(BR2_EXTERNAL_Y2LINUX_PATH)/../.cache/cargo-target/y2-platform),$(@D)/target)
+Y2_PLATFORM_VENDOR_DIR = $(abspath $(BR2_EXTERNAL_Y2LINUX_PATH)/../platform/vendor)
 
 define Y2_PLATFORM_BUILD_CMDS
 	cd $(@D) && PATH="$(dir $(Y2_PLATFORM_CARGO)):$(BR_PATH)" \
+		$(if $(Y2_PLATFORM_LOCAL_CACHE),CARGO_TARGET_DIR="$(Y2_PLATFORM_TARGET_DIR)" Y2_CARGO_VENDOR_DIR="$(Y2_PLATFORM_VENDOR_DIR)") \
 		Y2_BUILDROOT_OUTPUT="$(BASE_DIR)" Y2_BUILDROOT_HOST="$(HOST_DIR)" \
 		sh tools/cross.sh
 endef
@@ -29,9 +33,9 @@ endef
 # The whole platform service: every subcommand, daemon and programme (post-build links its other
 # names to it); there is no Python on the player.
 define Y2_PLATFORM_INSTALL_TARGET_CMDS
-	$(INSTALL) -D -m 0755 $(@D)/target/armv7-unknown-linux-gnueabihf/release/y2-platform \
+	$(INSTALL) -D -m 0755 $(Y2_PLATFORM_TARGET_DIR)/armv7-unknown-linux-gnueabihf/release/y2-platform \
 		$(TARGET_DIR)/usr/sbin/y2-platform
-	$(INSTALL) -D -m 0755 $(@D)/target/armv7-unknown-linux-gnueabihf/release/y2-radiod \
+	$(INSTALL) -D -m 0755 $(Y2_PLATFORM_TARGET_DIR)/armv7-unknown-linux-gnueabihf/release/y2-radiod \
 		$(TARGET_DIR)/usr/sbin/y2-radiod
 endef
 

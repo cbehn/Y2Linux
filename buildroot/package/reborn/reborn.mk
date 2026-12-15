@@ -13,12 +13,16 @@ REBORN_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = --exclude=/target --exclude=/out --exc
 # this project's own MIT code; its exact source is the Y2Reborn repository at
 # the same baseline tag (and its vendored crates), named in each release.
 REBORN_REDISTRIBUTE = NO
+REBORN_LOCAL_CACHE = $(filter 1,$(Y2_LOCAL_CARGO_CACHE))
+REBORN_TARGET_DIR = $(if $(REBORN_LOCAL_CACHE),$(abspath $(BR2_EXTERNAL_Y2LINUX_PATH)/../.cache/cargo-target/reborn),$(@D)/target)
+REBORN_VENDOR_DIR = $(abspath $(REBORN_SITE)/vendor)
 
 define REBORN_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) -Os -Wall -Wextra -Werror -I$(STAGING_DIR)/usr/include/libdrm \
 		$(BR2_EXTERNAL_Y2LINUX_PATH)/../tools/graphics/reborn-splash.c \
 		$(TARGET_LDFLAGS) -Wl,-z,relro,-z,now -ldrm -o $(@D)/reborn-splash
 	cd $(@D) && PATH="$(dir $(REBORN_CARGO)):$(BR_PATH)" \
+		$(if $(REBORN_LOCAL_CACHE),CARGO_TARGET_DIR="$(REBORN_TARGET_DIR)" Y2_CARGO_VENDOR_DIR="$(REBORN_VENDOR_DIR)") \
 		REBORN_BUILD_ID="$(shell git -C $(REBORN_SITE) rev-parse HEAD)" \
 		Y2_BUILDROOT_OUTPUT="$(BASE_DIR)" Y2_BUILDROOT_HOST="$(HOST_DIR)" \
 		sh tools/build/cross.sh
@@ -28,10 +32,10 @@ define REBORN_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/reborn-splash $(TARGET_DIR)/usr/libexec/reborn-splash
 	$(INSTALL) -D -m 0755 $(REBORN_PKGDIR)/reborn-boot-services $(TARGET_DIR)/usr/libexec/reborn-boot-services
 	$(INSTALL) -D -m 0644 $(REBORN_PKGDIR)/syslogd.conf $(TARGET_DIR)/etc/default/syslogd
-	$(INSTALL) -D -m 0755 $(@D)/target/armv7-unknown-linux-gnueabihf/release/reborn $(TARGET_DIR)/usr/bin/reborn
-	$(INSTALL) -D -m 0755 $(@D)/target/armv7-unknown-linux-gnueabihf/release/rebornctl $(TARGET_DIR)/usr/bin/rebornctl
-	$(INSTALL) -D -m 0755 $(@D)/target/armv7-unknown-linux-gnueabihf/release/reborn-bench $(TARGET_DIR)/usr/bin/reborn-bench
-	media_so=$$(find $(@D)/target/armv7-unknown-linux-gnueabihf/release/build -type f -name libreborn_media.so -print -quit); \
+	$(INSTALL) -D -m 0755 $(REBORN_TARGET_DIR)/armv7-unknown-linux-gnueabihf/release/reborn $(TARGET_DIR)/usr/bin/reborn
+	$(INSTALL) -D -m 0755 $(REBORN_TARGET_DIR)/armv7-unknown-linux-gnueabihf/release/rebornctl $(TARGET_DIR)/usr/bin/rebornctl
+	$(INSTALL) -D -m 0755 $(REBORN_TARGET_DIR)/armv7-unknown-linux-gnueabihf/release/reborn-bench $(TARGET_DIR)/usr/bin/reborn-bench
+	media_so=$$(find $(REBORN_TARGET_DIR)/armv7-unknown-linux-gnueabihf/release/build -type f -name libreborn_media.so -printf '%T@ %p\n' | sort -nr | head -n 1 | cut -d' ' -f2-); \
 	[ -n "$$media_so" ] || { echo 'missing lazy FFmpeg media membrane' >&2; exit 1; }; \
 	$(INSTALL) -D -m 0755 "$$media_so" $(TARGET_DIR)/usr/lib/reborn/libreborn_media.so
 	mkdir -p $(TARGET_DIR)/usr/share/reborn/fixtures
