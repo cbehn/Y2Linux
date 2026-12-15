@@ -125,6 +125,10 @@ def main():
     reborn_version=reborn_source_version((REBORN/'Cargo.toml').read_text())
     localversion=re.search(r'^CONFIG_LOCALVERSION="([^"]+)"$',(PROJECT/'kernel/config/production.config').read_text(),re.M).group(1)
     versions={**json.loads((PROJECT/'tools/production/release.json').read_text()),'layout_version':1,'kernel_version':kernel_release_base(PROJECT)+localversion,'data_schema_version':1,'reborn_version':reborn_version,'build_git_commit':commit,'reborn_source_commit':reborn_commit}
+    release_override=os.environ.get('Y2_RELEASE_VERSION','').strip()
+    if release_override:
+        versions['release_version']=release_override
+        versions['build_id']=f'Y2ALLEN-{release_override}'
     # RELEASE-49: the MediaTek radio firmware never enters an image; each
     # player takes it from its owner's copy (y2_platform.radiofw).
     if a.owner_firmware:
