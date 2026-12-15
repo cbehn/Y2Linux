@@ -15925,8 +15925,8 @@
       "/usr/sbin/y2-companion",
       "tailscale"
      ],
-     "how": "command::run",
-     "timeout": 15
+     "how": "command::run_with",
+     "timeout": 20
     }
    ],
    "trail_lines": [],

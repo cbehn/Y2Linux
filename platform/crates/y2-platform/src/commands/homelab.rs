@@ -9,7 +9,11 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use y2p_core::{command, Root};
+use y2p_core::{
+    command,
+    json::{Object, ObjectExt},
+    Root,
+};
 
 const COMPANION: &str = "/usr/sbin/y2-companion";
 const RADIO: &str = "/usr/sbin/y2-radio";
@@ -59,6 +63,24 @@ fn run(
     value: Option<&str>,
     probe: bool,
 ) -> Outcome {
+    match run_inner(root, action, target, value, probe) {
+        Ok(reply) => Ok(reply),
+        Err(error) => Reply::unsorted(
+            &Object::new()
+                .with("state", "Failed")
+                .with("failure", error.message()),
+            1,
+        ),
+    }
+}
+
+fn run_inner(
+    root: &Root,
+    action: &str,
+    target: Option<&str>,
+    value: Option<&str>,
+    probe: bool,
+) -> Outcome {
     match action {
         "status" => run_status(root, probe),
         "travel" => run_travel(root, target.unwrap_or("status")),
@@ -70,16 +92,34 @@ fn run(
     }
 }
 
+fn extract_companion_error(output: Option<&str>, reason: Option<&str>) -> String {
+    if let Some(raw) = output.map(str::trim).filter(|s| !s.is_empty()) {
+        if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw) {
+            if let Some(msg) = parsed
+                .get("failure")
+                .or_else(|| parsed.get("error"))
+                .or_else(|| parsed.get("message"))
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                return msg.to_string();
+            }
+        }
+        return raw.to_string();
+    }
+    match reason {
+        Some("command_timeout") => "Companion command timed out".to_string(),
+        Some("command_unavailable") => "y2-companion binary unavailable".to_string(),
+        Some(other) if !other.is_empty() => other.to_string(),
+        _ => "companion_failed".to_string(),
+    }
+}
+
 fn relay_companion(root: &Root, argv: &[&str], timeout: f64) -> Outcome {
-    let outcome = command::run(root, argv, timeout);
+    let outcome = command::run_with(root, argv, timeout, command::LIMIT, true);
     if !outcome.ok {
-        let msg = outcome
-            .output
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .or(outcome.reason.as_deref())
-            .unwrap_or("companion_failed");
+        let msg = extract_companion_error(outcome.output.as_deref(), outcome.reason.as_deref());
         return Err(Failure::value(msg));
     }
     let text = outcome.output.unwrap_or_else(|| "{}".to_string());
@@ -127,7 +167,7 @@ fn run_setup(root: &Root, action: &str, mode: Option<&str>) -> Outcome {
 fn run_tailscale(root: &Root, action: &str) -> Outcome {
     let timeout = match action {
         "status" | "cancel" | "disable" => 5.0,
-        "enable" | "login" | "logout" => 15.0,
+        "enable" | "login" | "logout" => 20.0,
         _ => return Err(Failure::value("tailscale_action_invalid")),
     };
     relay_companion(root, &[COMPANION, "tailscale", action], timeout)
@@ -198,4 +238,49 @@ fn setup_status(root: &Root) -> Outcome {
         }
     }
     Ok(Reply::text("{\"state\":\"idle\"}".to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use y2p_core::command::Outcome as CmdOutcome;
+
+    #[test]
+    fn tailscale_failure_emits_failure_field_for_reborn() {
+        let dir = std::env::temp_dir().join(format!("y2-homelab-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let root = Root::fixture(&dir).with_answers(vec![(
+            vec![
+                COMPANION.to_string(),
+                "tailscale".to_string(),
+                "login".to_string(),
+            ],
+            CmdOutcome {
+                ok: false,
+                reason: Some("command_failed".to_string()),
+                output: Some(
+                    r#"{"state":"Failed","failure":"Connect Wi-Fi before signing in to Tailscale"}"#
+                        .to_string(),
+                ),
+            },
+        )]);
+        let cmd = route(&["homelab", "tailscale", "login"]).expect("route");
+        let reply = cmd(&root).expect("failed reply record");
+        assert_eq!(reply.code, 1);
+        let json: serde_json::Value = serde_json::from_str(&reply.stdout).unwrap();
+        assert_eq!(json["state"], "Failed");
+        assert_eq!(
+            json["failure"],
+            "Connect Wi-Fi before signing in to Tailscale"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn timeout_reason_is_humanized() {
+        assert_eq!(
+            extract_companion_error(None, Some("command_timeout")),
+            "Companion command timed out"
+        );
+    }
 }
