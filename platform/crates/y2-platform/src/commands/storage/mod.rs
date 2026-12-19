@@ -83,7 +83,7 @@ pub fn route(args: &[&str]) -> Option<Command> {
             };
             let action = MEDIA_ACTIONS.iter().find(|a| **a == action)?;
             let holder = parsed.options.get("--holder").copied().unwrap_or("reborn");
-            if !["reborn", "report", "radiofw", "usb"].contains(&holder) {
+            if !["reborn", "report", "radiofw", "usb", "companion"].contains(&holder) {
                 return None;
             }
             let seconds = match parsed.options.get("--seconds") {
