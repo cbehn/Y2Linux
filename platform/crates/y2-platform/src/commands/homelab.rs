@@ -211,7 +211,7 @@ fn run_navidrome(root: &Root, action: &str, arg1: Option<&str>, arg2: Option<&st
         ("set", Some(key), Some(val)) => {
             relay_companion(root, &[COMPANION, "navidrome", "set", key, val], 5.0)
         }
-        ("plan", None, None) => relay_companion(root, &[COMPANION, "navidrome", "plan"], 30.0),
+        ("plan", None, None) => relay_companion(root, &[COMPANION, "navidrome", "plan"], 60.0),
         ("start", mode_opt, None) => {
             let mode = mode_opt.unwrap_or("normal");
             relay_companion(root, &[COMPANION, "navidrome", "start", mode], 10.0)
