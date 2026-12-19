@@ -1,4 +1,4 @@
-//! Thin Y2Allen companion IPC bridge (`y2-platform homelab <status|travel|cron|setup|tailscale|ssh|navidrome>`).
+//! Thin Y2Allen companion IPC bridge (`y2-platform homelab <status|travel|cron|setup|tailscale|ssh|navidrome|radio>`).
 // SPDX-License-Identifier: GPL-2.0-only
 use super::Command;
 use crate::reply::{Failure, Outcome, Reply};
@@ -46,6 +46,7 @@ pub fn route(args: &[&str]) -> Option<Command> {
         "tailscale",
         "ssh",
         "navidrome",
+        "radio",
     ]
     .contains(action)
     {
@@ -109,6 +110,7 @@ fn run_inner(
         "tailscale" => run_tailscale(root, target.unwrap_or("status")),
         "ssh" => run_ssh(root, target.unwrap_or("status"), value),
         "navidrome" => run_navidrome(root, target.unwrap_or("status"), value, extra),
+        "radio" => run_radio(root, target.unwrap_or("status"), value, extra),
         _ => Err(Failure::value("unknown_homelab_action")),
     }
 }
@@ -221,8 +223,18 @@ fn run_navidrome(root: &Root, action: &str, arg1: Option<&str>, arg2: Option<&st
     }
 }
 
+fn run_radio(root: &Root, action: &str, arg1: Option<&str>, arg2: Option<&str>) -> Outcome {
+    match (action, arg1, arg2) {
+        ("status", None, None) => relay_companion(root, &[COMPANION, "radio", "status"], 5.0),
+        ("set", Some(key), Some(val)) => {
+            relay_companion(root, &[COMPANION, "radio", "set", key, val], 5.0)
+        }
+        _ => Err(Failure::value("radio_arguments_invalid")),
+    }
+}
+
 fn setup_start(root: &Root, mode: &str) -> Outcome {
-    if !matches!(mode, "homelab" | "ssh") {
+    if !matches!(mode, "homelab" | "ssh" | "radio") {
         return Err(Failure::value("setup_mode_invalid"));
     }
     let _ = setup_stop(root);
@@ -343,6 +355,54 @@ mod tests {
         let reply = cmd(&root).expect("navidrome set reply");
         assert_eq!(reply.code, 0);
         assert!(reply.stdout.contains("\"tier1_percent\":60"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn radio_routes_status_set_and_setup_radio() {
+        let dir = std::env::temp_dir().join(format!("y2-homelab-radio-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let root = Root::fixture(&dir).with_answers(vec![
+            (
+                vec![
+                    COMPANION.to_string(),
+                    "radio".to_string(),
+                    "status".to_string(),
+                ],
+                CmdOutcome {
+                    ok: true,
+                    reason: None,
+                    output: Some(r#"{"auto_reconnect":true,"stations":[]}"#.to_string()),
+                },
+            ),
+            (
+                vec![
+                    COMPANION.to_string(),
+                    "radio".to_string(),
+                    "set".to_string(),
+                    "auto_reconnect".to_string(),
+                    "off".to_string(),
+                ],
+                CmdOutcome {
+                    ok: true,
+                    reason: None,
+                    output: Some(r#"{"auto_reconnect":false,"stations":[]}"#.to_string()),
+                },
+            ),
+        ]);
+
+        let status_cmd = route(&["homelab", "radio", "status"]).expect("radio status route");
+        let status_reply = status_cmd(&root).expect("radio status reply");
+        assert_eq!(status_reply.code, 0);
+        assert!(status_reply.stdout.contains("\"auto_reconnect\":true"));
+
+        let set_cmd =
+            route(&["homelab", "radio", "set", "auto_reconnect", "off"]).expect("radio set route");
+        let set_reply = set_cmd(&root).expect("radio set reply");
+        assert_eq!(set_reply.code, 0);
+        assert!(set_reply.stdout.contains("\"auto_reconnect\":false"));
+
+        assert!(route(&["homelab", "setup", "start", "radio"]).is_some());
         let _ = fs::remove_dir_all(&dir);
     }
 }

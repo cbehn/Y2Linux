@@ -1030,7 +1030,8 @@
      "setup",
      "tailscale",
      "ssh",
-     "navidrome"
+     "navidrome",
+     "radio"
     ],
     "default": null,
     "required": true,
@@ -15458,7 +15459,8 @@
       "cron",
       "setup",
       "tailscale",
-      "ssh"
+      "ssh",
+      "radio"
      ],
      "default": null,
      "required": true,
@@ -15559,7 +15561,8 @@
       "cron",
       "setup",
       "tailscale",
-      "ssh"
+      "ssh",
+      "radio"
      ],
      "default": null,
      "required": true,
@@ -15660,7 +15663,8 @@
       "cron",
       "setup",
       "tailscale",
-      "ssh"
+      "ssh",
+      "radio"
      ],
      "default": null,
      "required": true,
@@ -15761,7 +15765,8 @@
       "cron",
       "setup",
       "tailscale",
-      "ssh"
+      "ssh",
+      "radio"
      ],
      "default": null,
      "required": true,
@@ -15862,7 +15867,8 @@
       "cron",
       "setup",
       "tailscale",
-      "ssh"
+      "ssh",
+      "radio"
      ],
      "default": null,
      "required": true,
@@ -15964,7 +15970,8 @@
       "cron",
       "setup",
       "tailscale",
-      "ssh"
+      "ssh",
+      "radio"
      ],
      "default": null,
      "required": true,
@@ -16067,7 +16074,8 @@
       "setup",
       "tailscale",
       "ssh",
-      "navidrome"
+      "navidrome",
+      "radio"
      ],
      "default": null,
      "required": true,
@@ -16168,6 +16176,118 @@
    "env": [],
    "notes": [
     "Relay y2-companion navidrome <status|set|plan|start|cancel> [args...]"
+   ]
+  },
+  {
+   "group": "Y2Allen",
+   "command": "homelab",
+   "action": "radio",
+   "handler": "commands::homelab::route",
+   "arguments": [
+    {
+     "name": "action",
+     "positional": true,
+     "type": "str",
+     "choices": [
+      "status",
+      "travel",
+      "cron",
+      "setup",
+      "tailscale",
+      "ssh",
+      "navidrome",
+      "radio"
+     ],
+     "default": null,
+     "required": true,
+     "nargs": null,
+     "help": null
+    },
+    {
+     "name": "target",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "value",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "extra",
+     "positional": true,
+     "type": "str",
+     "choices": null,
+     "default": null,
+     "required": false,
+     "nargs": "?",
+     "help": null
+    },
+    {
+     "name": "--probe",
+     "positional": false,
+     "type": "flag",
+     "choices": null,
+     "default": false,
+     "required": false,
+     "nargs": 0,
+     "help": null
+    }
+   ],
+   "exit_codes": [
+    {
+     "code": 0,
+     "when": "companion succeeded"
+    },
+    {
+     "code": 1,
+     "when": "companion or validation error"
+    }
+   ],
+   "stdout": {
+    "format": "JSON object from y2-companion",
+    "sort_keys": false,
+    "schema_id": null,
+    "top_level_keys": []
+   },
+   "reads": [
+    "/data/subwave/config.toml"
+   ],
+   "writes": [
+    {
+     "path": "/data/subwave/config.toml",
+     "how": "companion",
+     "shape": "toml"
+    }
+   ],
+   "locks": [],
+   "timeouts": [],
+   "subprocesses": [
+    {
+     "argv": [
+      "/usr/sbin/y2-companion",
+      "radio"
+     ],
+     "how": "command::run_with",
+     "timeout": 5
+    }
+   ],
+   "trail_lines": [],
+   "signals": [],
+   "f_numbers": [],
+   "env": [],
+   "notes": [
+    "Relay y2-companion radio <status|set> [args...]"
    ]
   }
  ]

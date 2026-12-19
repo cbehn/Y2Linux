@@ -330,6 +330,7 @@ pub const COMMANDS: &[Command] = &[
             "tailscale",
             "ssh",
             "navidrome",
+            "radio",
         ]),
         optional(positional("target")),
         optional(positional("value")),
