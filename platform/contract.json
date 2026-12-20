@@ -1031,7 +1031,8 @@
      "tailscale",
      "ssh",
      "navidrome",
-     "radio"
+     "radio",
+     "gifts"
     ],
     "default": null,
     "required": true,
@@ -1191,7 +1192,7 @@
       "reason": "invalid pid",
       "type": "ValueError"
      },
-     "argparse: 'usage: ... error: interval must be zero or 0.1\u201310 seconds; at most 32 PIDs' on stderr, exit 2"
+     "argparse: 'usage: ... error: interval must be zero or 0.1–10 seconds; at most 32 PIDs' on stderr, exit 2"
     ]
    },
    "reads": [
@@ -2442,7 +2443,7 @@
    ],
    "env": [],
    "notes": [
-    "Deterministic data: random.Random(6582) 1 MiB block and random offsets; integrity payload random.Random(6582+offset+size).randbytes(size) \u2014 Rust port must reproduce Python's Mersenne Twister randbytes/randrange to match bytes/offsets (or the contract must say offsets are not part of it).",
+    "Deterministic data: random.Random(6582) 1 MiB block and random offsets; integrity payload random.Random(6582+offset+size).randbytes(size) — Rust port must reproduce Python's Mersenne Twister randbytes/randrange to match bytes/offsets (or the contract must say offsets are not part of it).",
     "Run directory name uses uuid4 (random).",
     "Reserve: bavail*frsize >= size+3MiB+operations*4096 + max(96 MiB, 10% of total).",
     "posix_fadvise DONTNEED; EINVAL/ENOSYS/EOPNOTSUPP tolerated (older Y2 kernels lack ADVISE_SYSCALLS), other errors fail.",
@@ -2976,7 +2977,7 @@
    "exit_codes": [
     {
      "code": 0,
-     "when": "SIGTERM/SIGINT ended the loop (socket unlinked, lock closed) \u2014 platform-supervise then exits 0 and does NOT restart"
+     "when": "SIGTERM/SIGINT ended the loop (socket unlinked, lock closed) — platform-supervise then exits 0 and does NOT restart"
     },
     {
      "code": 1,
@@ -3382,7 +3383,7 @@
     "Only one client is served per loop iteration; while execute() runs (up to ~29 s) the socket is not accepted (backlog 4): clients connect but time out after 1 s.",
     "RPC protocol (/run/y2/power.sock, AF_UNIX stream): one request line JSON + \"\\n\", <=2048 bytes; peer uid must be 0 (SO_PEERCRED unpack \"3i\"); request {\"action\":\"poweroff|reboot\",\"reason\":\"user|low_battery|update|service\"} (reason default user) or {\"operation\":\"ack\",\"id\":<intent id>,\"outcome\":\"Ready|Failed\"}; response one line {\"ok\":true,\"result\":<intent>} or {\"ok\":false,\"error\":\"<str(exception)>\"}; KeyError message is the quoted key e.g. \"'id'\".",
     "Error strings: invalid_shutdown_request, invalid_grace, different_shutdown_already_pending, stale_shutdown_ack, ack_client_identity_changed, invalid_ack_outcome, owner_privilege_required, invalid_power_request, JSON decode messages.",
-    "Idempotence: a second request with the same action returns the existing intent unchanged (even when state is Failed \u2014 no retry); a different action is refused.",
+    "Idempotence: a second request with the same action returns the existing intent unchanged (even when state is Failed — no retry); a different action is refused.",
     "Ack accepted only from the Reborn pid recorded at request time (/run/reborn/process.pid + /proc exe == /usr/bin/reborn + start_ticks); Reborn absent at request -> client null -> every ack refused -> full 10 s grace.",
     "due() when CLOCK_MONOTONIC >= deadline or ack outcome Ready (ack Failed still waits the deadline).",
     "Crash recovery: same-boot shutdown.json with state Executing is resumed as ShutdownPending with original deadline (re-executes all steps); other boots ignored; Failed intent is kept but never re-executed.",
@@ -4084,7 +4085,7 @@
    "env": [],
    "notes": [
     "Pure read; also embedded in every power-journal row (\"sleep\") and in observe.power.",
-    "Extra keys of a stored product dict are passed through unchanged (dict(value.get(\"product\"))) \u2014 output keys may exceed the 8 listed if the receipt carries more."
+    "Extra keys of a stored product dict are passed through unchanged (dict(value.get(\"product\"))) — output keys may exceed the 8 listed if the receipt carries more."
    ]
   },
   {
@@ -4261,7 +4262,7 @@
    ],
    "env": [],
    "notes": [
-    "Stage refused_reborn_preparation STARTS A NEW receipt (suspend_record.py:23) \u2014 when called from the helper this discards the in-flight receipt history.",
+    "Stage refused_reborn_preparation STARTS A NEW receipt (suspend_record.py:23) — when called from the helper this discards the in-flight receipt history.",
     "Takes no lock itself; called standalone by y2-suspend (owner path) and in-process by product-sleep (product_sleep.py:414).",
     "record(reborn_prepared, 0, reborn_ack=True) sets receipt.reborn_prepared=true so a later quiescing_radios does not reset the receipt."
    ]
@@ -4732,7 +4733,7 @@
    "notes": [
     "Write order: date -s, time.json, time-status.json, time-last.json (durable), hwclock, ntpd restart.",
     "Possible lock contention: S43 stop/start runs while time.lock is held; an ntp-event callback from the dying ntpd blocks on time.lock (bounded only by the 5 s command timeouts).",
-    "rtc-policy: ctx.json(/data/...rtc-policy.json, default=ctx.json(/etc/...)) \u2014 /data wins when it is a dict."
+    "rtc-policy: ctx.json(/data/...rtc-policy.json, default=ctx.json(/etc/...)) — /data wins when it is a dict."
    ]
   },
   {
@@ -5385,7 +5386,7 @@
     "sort_keys": true,
     "schema_id": null,
     "top_level_keys": [
-     "(boot.json transition value \u2014 other group)"
+     "(boot.json transition value — other group)"
     ],
     "important_fields": {
      "note": "apply() result is NOT printed; it is only stored in /run/y2/power-features.json"
@@ -5464,7 +5465,7 @@
    "env": [],
    "notes": [
     "panel() is evaluated only when panel_power_down is not in the override.",
-    "encode raises ValueError invalid_power_feature for bad override values \u2014 caught per feature.",
+    "encode raises ValueError invalid_power_feature for bad override values — caught per feature.",
     "charger_state.py (classify/observe) is in group B's module list but is not on any y2-platform command path (used only by tools/development/qualify-cpu-fix0{2,3}.py and tests)."
    ]
   },
@@ -6596,7 +6597,7 @@
     "PATH (env python3 lookup)"
    ],
    "notes": [
-    "Every path is opened directly (Path.read_text / glob.glob) \u2014 a root-prefixing harness must patch it; application() imports y2_platform from /usr/lib/y2-platform via sys.path.",
+    "Every path is opened directly (Path.read_text / glob.glob) — a root-prefixing harness must patch it; application() imports y2_platform from /usr/lib/y2-platform via sys.path.",
     "Reads /run/y2/sleep.json which nothing in group B writes (stale name).",
     "Output contains wall time, monotonic, pid: nondeterministic."
    ]
@@ -14294,13 +14295,13 @@
     },
     {
      "ref": "report.py:550-554",
-     "summary": "JSON lines scrubbed as text (value-by-value took \u224845 s on the Y2)"
+     "summary": "JSON lines scrubbed as text (value-by-value took ≈45 s on the Y2)"
     }
    ],
    "env": [
     "TZ / /etc/localtime affects utc_offset_minutes (report.py:743, 747)"
    ],
-   "notes": "Process is niced +10 (os.nice(10), report.py:949-952; inherited by pool and command children). Manual reports bypass daily_limit and boot dedup but still increment daily. Upload of 'first' goes first; once it succeeds other queued reports ignore retry 'next'. See ARCHIVE notes under report check/upload for format. Progress file mode 0600 in /run/y2 \u2014 reader must be root."
+   "notes": "Process is niced +10 (os.nice(10), report.py:949-952; inherited by pool and command children). Manual reports bypass daily_limit and boot dedup but still increment daily. Upload of 'first' goes first; once it succeeds other queued reports ignore retry 'next'. See ARCHIVE notes under report check/upload for format. Progress file mode 0600 in /run/y2 — reader must be root."
   },
   {
    "group": "E",
@@ -14657,7 +14658,7 @@
    "env": [
     "proxies ignored (ProxyHandler({}))"
    ],
-   "notes": "ENDPOINT POST https://reports.schulzcode.dev/v1/report (report.py:50). Headers (report.py:1101-1112): Content-Type application/gzip; User-Agent 'Y2Linux/<index.release.release_version or unknown>'; X-Y2-Upload-Key <key>; X-Y2-Schema '1'; X-Y2-Install-Id <index.install_id or ''>; X-Y2-Report-Id; X-Y2-Sha256 hex of whole body; X-Y2-Trigger <index.trigger>; X-Y2-Release <release_version or ''>; Content-Length. Body streamed 16 KiB reads (_Body) when progress shown. Redirects never followed (3xx -> HTTPError -> retry 'HTTP_3xx'). Answer read \u22644096 bytes as JSON. Outcome: 200/201 sent; REFUSED (400,403,404,405,411,413) dropped 'refused_<code>_<answer.error>'; 429 waits next UTC day, continues to next report; other/no status -> retry and stop loop. Worker (tools/reports/worker/src/index.js:128-170) requires UUID v4 install/report ids, sha256 match, gzip magic, \u22642 MiB, trigger in set; returns {report_id,status:'stored'|'duplicate'} or {error}. Order: sorted by (name != first, name) i.e. oldest first."
+   "notes": "ENDPOINT POST https://reports.schulzcode.dev/v1/report (report.py:50). Headers (report.py:1101-1112): Content-Type application/gzip; User-Agent 'Y2Linux/<index.release.release_version or unknown>'; X-Y2-Upload-Key <key>; X-Y2-Schema '1'; X-Y2-Install-Id <index.install_id or ''>; X-Y2-Report-Id; X-Y2-Sha256 hex of whole body; X-Y2-Trigger <index.trigger>; X-Y2-Release <release_version or ''>; Content-Length. Body streamed 16 KiB reads (_Body) when progress shown. Redirects never followed (3xx -> HTTPError -> retry 'HTTP_3xx'). Answer read ≤4096 bytes as JSON. Outcome: 200/201 sent; REFUSED (400,403,404,405,411,413) dropped 'refused_<code>_<answer.error>'; 429 waits next UTC day, continues to next report; other/no status -> retry and stop loop. Worker (tools/reports/worker/src/index.js:128-170) requires UUID v4 install/report ids, sha256 match, gzip magic, ≤2 MiB, trigger in set; returns {report_id,status:'stored'|'duplicate'} or {error}. Order: sorted by (name != first, name) i.e. oldest first."
   },
   {
    "group": "E",
@@ -14785,9 +14786,9 @@
     ],
     "important_fields": {
      "report.json": "json.dumps(indent=1, sort_keys=True, ensure_ascii) ; uptime_seconds is a STRING (first field of /proc/uptime); created_utc datetime.isoformat() with +00:00; release = release.json or versions.json; sections {member_name:{bytes,source,cut}}; scrubbed = sorted counts {account,bt_name,email,ip,ip6,mac,media_path,music,private_key,serial,ssh,ssid,wifi_secret}",
-     "members order": "report.json FIRST (upload reads only first member, report.py:1068-1074), hardware.json, reborn/session.json (projection: schema, settings (time_zone -> 'set'|''), playback, position_ms, output, queue_length, queue_position, current_track technical keys codec,sample_rate,channels,bitrate,bits_per_sample,duration_ms,source_id,online,artwork, other_keys), reborn/library.json (bytes, tables counts, by_codec/by_sample_rate/by_channels/by_source_id('source#N')/by_bits_per_sample/by_online top 32, user_version), commands/<name>.txt in run-dict order (dmesg, platform_health, platform_status, update_status, reborn_status, reborn_health, reborn_metrics, reborn_audio, reborn_snapshot, reborn_events, processes, mounts_space, amixer), then files/<abs path> in FILES order/glob-sorted; '.tar.gz' sources stored as '.tar' re-packed uncompressed with members \u226464, regular, \u22644 MiB, mode 0600, names scrubbed",
+     "members order": "report.json FIRST (upload reads only first member, report.py:1068-1074), hardware.json, reborn/session.json (projection: schema, settings (time_zone -> 'set'|''), playback, position_ms, output, queue_length, queue_position, current_track technical keys codec,sample_rate,channels,bitrate,bits_per_sample,duration_ms,source_id,online,artwork, other_keys), reborn/library.json (bytes, tables counts, by_codec/by_sample_rate/by_channels/by_source_id('source#N')/by_bits_per_sample/by_online top 32, user_version), commands/<name>.txt in run-dict order (dmesg, platform_health, platform_status, update_status, reborn_status, reborn_health, reborn_metrics, reborn_audio, reborn_snapshot, reborn_events, processes, mounts_space, amixer), then files/<abs path> in FILES order/glob-sorted; '.tar.gz' sources stored as '.tar' re-packed uncompressed with members ≤64, regular, ≤4 MiB, mode 0600, names scrubbed",
      "tar": "Python tarfile PAX default format, members mode 0600, mtime int(time.time()), uid/gid 0, empty uname; gzip level 6 with header mtime=0",
-     "budget": "\u22642 MiB compressed: repeatedly halve the largest files/* section keeping its newer half (data[len//2:]), mark cut, recompute (report.py:804-825); per-section raw cap 4 MiB newest end, cut at first newline within 4096 bytes (report.py:369-374)",
+     "budget": "≤2 MiB compressed: repeatedly halve the largest files/* section keeping its newer half (data[len//2:]), mark cut, recompute (report.py:804-825); per-section raw cap 4 MiB newest end, cut at first newline within 4096 bytes (report.py:369-374)",
      "tokens": "'<class[:kind]#6hex>' with hmac-sha256(per-report os.urandom(16) key, 'class\\0value')[:6]; MAC keeps OUI: 'AA:BB:CC:<mac#hhhhhh>' (uppercase), 00/ff MACs kept; IPv4 '<ip:private|link|public#h>' (loopback, 0.0.0.0, 255.255.255.255, 10.42.0.0/24 kept); IPv6 '<ip6:...#h>'; email '<email#h>'; serial fields 'serial=<serial#h>'; media paths '/media/sd|/media/internal|/media' + '/<path>' + '.ext'; URLs 'scheme://host/<path>' (path dropped, host kept); JSON values under PRIVATE_KEYS (report.py:69-75, case-insensitive) -> '<key>'; dict with MAC 'address' -> name/alias '<bt_name>'; known secrets classes ssid,wifi_secret,bt_name,account,ssh,serial,music replaced whole-word, longest first, also their JSON-escaped form",
      "kept": "COMMON_WORDS (report.py:77), MUSIC_KEPT state words (report.py:81-83), values shorter than 3 chars, '0000000000000000', music values without a letter, boot_id; order of scrubbing in Scrubber.text report.py:325-346 (media, url, known, email, serial field, mac, ipv6, ipv4)",
      "per kind": ".jsonl lines scrubbed as text after PRIVATE_STRING substitution unless STRUCTURED matches (then value-wise, re-dumped sort_keys compact-default); .json value-wise re-dumped indent=1 sort_keys; text plain; logs split at 256 KiB line boundaries for parallel scrub"
@@ -14818,7 +14819,7 @@
     },
     {
      "code": 1,
-     "when": "any OSError/ValueError/TimeoutError (lock busy, 8-file limit, size, space, generation change, verified_data_unavailable) -> {\"state\":\"Failed\",\"failure\":\"diagnostic_export_failed\"} (cli.py:224-231) \u2014 the specific reason is lost"
+     "when": "any OSError/ValueError/TimeoutError (lock busy, 8-file limit, size, space, generation change, verified_data_unavailable) -> {\"state\":\"Failed\",\"failure\":\"diagnostic_export_failed\"} (cli.py:224-231) — the specific reason is lost"
     },
     {
      "code": 1,
@@ -14842,7 +14843,7 @@
     ],
     "important_fields": {
      "state": "'Complete'",
-     "path": "'/data/exports/y2-diagnostics-<int epoch>-<uuid4 hex32>.tar.gz'; host tool tools/host/diagnostics.py:30-34 requires regex /data/exports/y2-diagnostics-[0-9]+-[0-9a-f]{32}\\.tar\\.gz, sha256 64 hex, 0<bytes\u22642 MiB, redacted true, receipt \u22648192 bytes",
+     "path": "'/data/exports/y2-diagnostics-<int epoch>-<uuid4 hex32>.tar.gz'; host tool tools/host/diagnostics.py:30-34 requires regex /data/exports/y2-diagnostics-[0-9]+-[0-9a-f]{32}\\.tar\\.gz, sha256 64 hex, 0<bytes≤2 MiB, redacted true, receipt ≤8192 bytes",
      "redacted": "true; Reborn shows 'Retrieve report' fact when true (client.rs:1470-1490)"
     },
     "failure_shapes": [
@@ -14909,7 +14910,7 @@
     }
    ],
    "env": [],
-   "notes": "diagnostics.json schema 'org.y2linux.tester-diagnostics/v1': keys schema, redacted:true, privacy text, versions, boot_id, platform, health, previous_boot, suspend, logs{system,reborn,kernel}. project() (diagnostics.py:75-108): dict keys kept only if in diagnostic_fields.FIELDS, first 512 keys / 256 list items, depth 16 '[depth-limit]', PRIVATE_KEYS regex -> '[redacted]', strings only if numeric/hex <32 chars, PUBLIC_WORDS, 40/64-hex identity keys, boot_id uuid, version-key pattern; kernel status strings parsed key=value against KERNEL_FIELDS; non-finite floats -> null. events(): tail_line, components, events, errno. Encoded json.dumps(sort_keys, allow_nan=False) default separators + '\\n', \u22642 MiB. Admission: space.admission(volume, 2 MiB, 'diagnostic'): space_state must be 'Normal' and free-2MiB \u2265 96 MiB. Max 8 existing y2-diagnostics-*.tar.gz. No nice, no workload lease. Randomness: uuid4().hex; wall clock int(time.time()) in name."
+   "notes": "diagnostics.json schema 'org.y2linux.tester-diagnostics/v1': keys schema, redacted:true, privacy text, versions, boot_id, platform, health, previous_boot, suspend, logs{system,reborn,kernel}. project() (diagnostics.py:75-108): dict keys kept only if in diagnostic_fields.FIELDS, first 512 keys / 256 list items, depth 16 '[depth-limit]', PRIVATE_KEYS regex -> '[redacted]', strings only if numeric/hex <32 chars, PUBLIC_WORDS, 40/64-hex identity keys, boot_id uuid, version-key pattern; kernel status strings parsed key=value against KERNEL_FIELDS; non-finite floats -> null. events(): tail_line, components, events, errno. Encoded json.dumps(sort_keys, allow_nan=False) default separators + '\\n', ≤2 MiB. Admission: space.admission(volume, 2 MiB, 'diagnostic'): space_state must be 'Normal' and free-2MiB ≥ 96 MiB. Max 8 existing y2-diagnostics-*.tar.gz. No nice, no workload lease. Randomness: uuid4().hex; wall clock int(time.time()) in name."
   },
   {
    "group": "E",
@@ -14970,7 +14971,7 @@
    },
    "reads": [
     "storage via data_volume",
-    "/data/reborn/state/session.json, /data/bluetooth/preferred-audio, [/data/network/wpa_supplicant.conf, /data/network/enabled] (direct dir-fd walk from /data, O_NOFOLLOW, same device, regular, nlink 1, \u22648 MiB; missing -> 'absent')",
+    "/data/reborn/state/session.json, /data/bluetooth/preferred-audio, [/data/network/wpa_supplicant.conf, /data/network/enabled] (direct dir-fd walk from /data, O_NOFOLLOW, same device, regular, nlink 1, ≤8 MiB; missing -> 'absent')",
     "/data/reborn/library.db (direct sqlite3 '<file uri>?mode=ro', timeout 0.5)",
     "ctx.record(): /etc/y2linux/versions.json, boot_id, osrelease, /etc/y2linux/build-id"
    ],
@@ -15080,7 +15081,7 @@
      "preserved": "fixed 5-string list maintenance.py:142-143",
      "targets": "[{path: rel to /data, identity:{device,inode,mode (S_IFMT),size,mtime_ns}}] only existing",
      "id": "uuid4 hex32",
-     "confirmation": "sha256 hex of json.dumps(plan without confirmation, sort_keys, separators (',',':')) \u2014 must be reproduced byte-exactly incl. float expires_monotonic_s repr and ensure_ascii"
+     "confirmation": "sha256 hex of json.dumps(plan without confirmation, sort_keys, separators (',',':')) — must be reproduced byte-exactly incl. float expires_monotonic_s repr and ensure_ascii"
     },
     "failure_shapes": [
      "{\"state\":\"Failed\",\"failure\":\"<str(error)>\"}"
@@ -15090,9 +15091,9 @@
     "storage via data_volume (generation, uuid)",
     "update.status: /data/updates/state.json, /data/.y2data-schema, download record, /data/updates/last-check.json, channel",
     "/data/system/platform/maintenance-pending (exists)",
-    "/proc/[0-9]*/cmdline (direct pathlib glob, no 256 cap; \u22644096 entries; 4096 bytes each; basename match of tokens against needles maintenance.py:77-97)",
+    "/proc/[0-9]*/cmdline (direct pathlib glob, no 256 cap; ≤4096 entries; 4096 bytes each; basename match of tokens against needles maintenance.py:77-97)",
     "/data/<targets> lstat via dir fds",
-    "/data/bluetooth/bluez, /data/bluetooth/bluealsa listing (\u2264256 entries, sorted)",
+    "/data/bluetooth/bluez, /data/bluetooth/bluealsa listing (≤256 entries, sorted)",
     "/proc/sys/kernel/random/boot_id"
    ],
    "writes": [
@@ -15191,7 +15192,7 @@
     "storage via data_volume",
     "update.status reads",
     "/data targets via dir fds",
-    "/data/reborn/state/session.json \u22648 MiB (settings scope)",
+    "/data/reborn/state/session.json ≤8 MiB (settings scope)",
     "/data/reset-quarantine/<id>/settings-result.json"
    ],
    "writes": [
@@ -15249,7 +15250,7 @@
     }
    ],
    "subprocesses": [
-    "/usr/bin/reborn --default-settings (timeout 2, default limit 64 KiB; output JSON {session_schema:2|3, settings:{}}) maintenance.py:259-262 \u2014 settings scope only"
+    "/usr/bin/reborn --default-settings (timeout 2, default limit 64 KiB; output JSON {session_schema:2|3, settings:{}}) maintenance.py:259-262 — settings scope only"
    ],
    "trail_lines": [],
    "signals": [],
@@ -15404,7 +15405,7 @@
    },
    "reads": [
     "storage via data_volume",
-    "/data/reset-quarantine/<id>/record.json (\u226416 KiB via dir fds, nlink 1)"
+    "/data/reset-quarantine/<id>/record.json (≤16 KiB via dir fds, nlink 1)"
    ],
    "writes": [
     {
@@ -15441,7 +15442,7 @@
    "signals": [],
    "f_numbers": [],
    "env": [],
-   "notes": "Bounded: limit 256 removals per call, depth \u226416, scandir order (unsorted). Any st_dev change refuses. Caller loops until Complete."
+   "notes": "Bounded: limit 256 removals per call, depth ≤16, scandir order (unsorted). Any st_dev change refuses. Caller loops until Complete."
   },
   {
    "group": "Y2Allen",

@@ -33,7 +33,9 @@
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 #include "reborn-splash-mark.h"
+#include "splash_png.h"
 
+#define CUSTOM_SPLASH_PATH "/data/boot/splash.png"
 #define SOCKET_PATH "/run/reborn-splash/control.sock"
 #define TIMEOUT_MS 60000
 #define HANDOFF_MS 3000
@@ -44,6 +46,7 @@
 static int dirfd = -1, devfd = -1, logfd = -1, journal = -1;
 static unsigned log_bytes, sequence;
 static volatile sig_atomic_t stopped;
+static spng_image custom_splash;
 static uint64_t now_ms(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -264,9 +267,24 @@ static void status(Display *d, unsigned phase) {
 static bool label_changed(unsigned from, unsigned to) {
     return rb_phases[from].label != rb_phases[to].label;
 }
+static void blit_custom(Display *d, const spng_image *img) {
+    unsigned ox = d->width > img->width ? (d->width - img->width) / 2 : 0;
+    unsigned oy = d->height > img->height ? (d->height - img->height) / 2 : 0;
+    unsigned cw = img->width < d->width ? img->width : d->width;
+    unsigned ch = img->height < d->height ? img->height : d->height;
+    for (unsigned y = 0; y < ch; y++) {
+        uint32_t *row = (uint32_t *)(d->pixels + (size_t)(oy + y) * d->pitch) + ox;
+        memcpy(row, img->pixels + (size_t)y * img->width, (size_t)cw * sizeof(uint32_t));
+    }
+}
 static void draw(Display *d, const Progress *p, bool failure) {
-    if (!d->pixels || d->width < 480 || d->height < 360) return;
+    if (!d->pixels || d->width < 320 || d->height < 240) return;
     rect(d, 0, 0, d->width, d->height, BG);
+    if (!failure && custom_splash.pixels) {
+        blit_custom(d, &custom_splash);
+        return;
+    }
+    if (d->width < 480 || d->height < 360) return;
     blit(d, &rb_mark);
     if (failure) {
         for (unsigned i = 0; i < RB_FAILURE_LABEL_COUNT; i++) blit(d, &rb_labels[rb_failure_labels[i]]);
@@ -335,11 +353,11 @@ static void drain_notifications(int notify) {
     char buffer[512] __attribute__((aligned(__alignof__(struct inotify_event))));
     while (read(notify, buffer, sizeof(buffer)) > 0) {}
 }
-static int serve(int listener, int notify, unsigned timeout, bool test) {
-    Display d={.fd=-1};
+static int serve(int listener, int notify, unsigned timeout, bool test, Display *preopened) {
+    Display d = preopened ? *preopened : (Display){.fd=-1};
     Progress progress={0};
     int client=-1;
-    bool released=false, failure=false, painted=false, client_ready=false;
+    bool released=false, failure=false, painted=(preopened && preopened->fd>=0), client_ready=false;
     size_t used=0; char request[32], reported[48], ignored[48]={0};
     /* The failure timeout is a stall timeout: it counts from the last accepted
      * milestone, so a slow but progressing startup is never called a failure. */
@@ -367,7 +385,7 @@ static int serve(int listener, int notify, unsigned timeout, bool test) {
                         if (!released && painted) { draw(&d,&progress,true); }
                     } else if (progress.phase!=before) {
                         tick=now; progressed=now;
-                        if (!released && painted && !failure && label_changed(before,progress.phase))
+                        if (!released && painted && !failure && !custom_splash.pixels && label_changed(before,progress.phase))
                             status(&d,progress.phase);
                     }
                 } else if (strcmp(reported,ignored) && phase_find(reported)!=(int)progress.phase) {
@@ -382,7 +400,7 @@ static int serve(int listener, int notify, unsigned timeout, bool test) {
             if (!released) draw(&d,&progress,true);
         }
         /* The bar only redraws while it is still moving toward a milestone. */
-        bool animating=!released && !failure && painted && progress.shown<progress.target;
+        bool animating=!released && !failure && painted && !custom_splash.pixels && progress.shown<progress.target;
         if (animating && now>=tick) {
             progress_step(&progress); bar(&d,progress.shown); tick=now+TICK_MS;
             animating=progress.shown<progress.target;
@@ -419,7 +437,7 @@ static int serve(int listener, int notify, unsigned timeout, bool test) {
                         unsigned before=progress.phase; bool failed=failure;
                         progress_finish(&progress); failure=false; check_phase=false;
                         if (painted && failed) draw(&d,&progress,false);
-                        else if (painted) {
+                        else if (painted && !custom_splash.pixels) {
                             bar(&d,progress.shown);
                             if (label_changed(before,progress.phase)) status(&d,progress.phase);
                         }
@@ -498,6 +516,146 @@ static int number(const char *path) {
     char *end; long v=strtol(b,&end,10);
     return end!=b && (*end==0 || *end=='\n') && v>=0 && v<10000000 ? (int)v : -1;
 }
+static int handoff_custom(const char *png_path) {
+#ifdef RB_SPLASH_TEST
+    (void)png_path;
+    return 2;
+#else
+    /* Decode completely before touching sockets or DRM so any missing or bad
+     * PNG silently leaves the running default splash intact. */
+    if (spng_load_file(png_path, BG, &custom_splash)) return 0;
+
+    const char *directory = "/run/reborn-splash";
+    const char *socket_path = SOCKET_PATH;
+    umask(077);
+    if (mkdir(directory, 0700) && errno != EEXIST) { spng_free(&custom_splash); return 0; }
+    dirfd = open(directory, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (dirfd < 0) { spng_free(&custom_splash); return 0; }
+    if (!faccessat(dirfd, "custom-active", F_OK, AT_SYMLINK_NOFOLLOW)) {
+        spng_free(&custom_splash);
+        return 0;
+    }
+    logfd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+    devfd = open("/dev", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (devfd < 0) { spng_free(&custom_splash); return 0; }
+
+    /* Open DRM buffer and pre-paint the custom splash before requesting release. */
+    Display d = {.fd = -1};
+    Progress progress = {0};
+    for (unsigned i = 0; i < 16; i++) {
+        char path[40]; snprintf(path, sizeof(path), "dri/card%u", i);
+        int fd = openat(devfd, path, O_RDWR | O_CLOEXEC);
+        if (fd < 0) continue;
+        drmVersionPtr v = drmGetVersion(fd);
+        bool match = v && v->name && !strcmp(v->name, "mediatek");
+        drmFreeVersion(v);
+        if (match) { d.fd = fd; break; }
+        close(fd);
+    }
+    if (d.fd < 0) { spng_free(&custom_splash); return 0; }
+    drmModeRes *r = drmModeGetResources(d.fd);
+    if (!r) { display_close(&d); spng_free(&custom_splash); return 0; }
+    for (int i = 0; i < r->count_connectors && !d.connector; i++) {
+        drmModeConnector *c = drmModeGetConnector(d.fd, r->connectors[i]);
+        if (c && c->connection == DRM_MODE_CONNECTED && c->count_modes) {
+            d.connector = c->connector_id; d.mode = c->modes[0];
+            for (int k = 0; k < c->count_modes; k++)
+                if (c->modes[k].type & DRM_MODE_TYPE_PREFERRED) { d.mode = c->modes[k]; break; }
+            for (int k = 0; k < c->count_encoders && !d.crtc; k++) {
+                drmModeEncoder *e = drmModeGetEncoder(d.fd, c->encoders[k]);
+                if (e) {
+                    d.crtc = e->crtc_id;
+                    for (int j = 0; !d.crtc && j < r->count_crtcs; j++)
+                        if (e->possible_crtcs & (1U << j)) d.crtc = r->crtcs[j];
+                    drmModeFreeEncoder(e);
+                }
+            }
+        }
+        drmModeFreeConnector(c);
+    }
+    drmModeFreeResources(r);
+    d.width = d.mode.hdisplay; d.height = d.mode.vdisplay;
+    if (!d.crtc || d.width < 320 || d.width > 1024 || d.height < 240 || d.height > 1024) {
+        display_close(&d); spng_free(&custom_splash); return 0;
+    }
+    struct drm_mode_create_dumb create = {.width = d.width, .height = d.height, .bpp = 32};
+    if (drmIoctl(d.fd, DRM_IOCTL_MODE_CREATE_DUMB, &create)) {
+        display_close(&d); spng_free(&custom_splash); return 0;
+    }
+    d.handle = create.handle; d.pitch = create.pitch; d.size = create.size;
+    uint32_t handles[4] = {d.handle}, pitches[4] = {d.pitch}, offsets[4] = {0};
+    if (drmModeAddFB2(d.fd, d.width, d.height, DRM_FORMAT_XRGB8888, handles, pitches, offsets, &d.fb, 0)) {
+        display_close(&d); spng_free(&custom_splash); return 0;
+    }
+    struct drm_mode_map_dumb map = {.handle = d.handle};
+    if (drmIoctl(d.fd, DRM_IOCTL_MODE_MAP_DUMB, &map)) {
+        display_close(&d); spng_free(&custom_splash); return 0;
+    }
+    d.pixels = mmap(NULL, d.size, PROT_READ | PROT_WRITE, MAP_SHARED, d.fd, map.offset);
+    if (d.pixels == MAP_FAILED) { d.pixels = NULL; display_close(&d); spng_free(&custom_splash); return 0; }
+    draw(&d, &progress, false);
+
+    /* Connect to the initramfs splash owner for a flicker-free KMS handoff. */
+    int sock = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    struct sockaddr_un addr = {.sun_family = AF_UNIX};
+    strcpy(addr.sun_path, socket_path);
+    if (sock < 0 || connect(sock, (struct sockaddr *)&addr, sizeof(addr))) {
+        if (sock >= 0) close(sock);
+        display_close(&d); spng_free(&custom_splash); return 0;
+    }
+    if (send(sock, "READY 1\n", 8, MSG_NOSIGNAL) != 8) {
+        close(sock); display_close(&d); spng_free(&custom_splash); return 0;
+    }
+    char reply[32] = {0};
+    struct pollfd p = {.fd = sock, .events = POLLIN};
+    if (poll(&p, 1, HANDOFF_MS) <= 0 || recv(sock, reply, sizeof(reply) - 1, 0) <= 0 ||
+        strcmp(reply, "RELEASED 1\n") != 0) {
+        close(sock); display_close(&d); spng_free(&custom_splash); return 0;
+    }
+    if (drmSetMaster(d.fd) || show(&d)) {
+        close(sock); display_close(&d); spng_free(&custom_splash); return 0;
+    }
+    (void)send(sock, "PRESENTED 1\n", 12, MSG_NOSIGNAL);
+    close(sock);
+
+    /* Wait briefly for the previous splash owner to release its singleton lock. */
+    int lock = openat(dirfd, "lock", O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (lock < 0) { display_close(&d); spng_free(&custom_splash); return 0; }
+    bool locked = false;
+    for (int retry = 0; retry < 200; retry++) {
+        if (!flock(lock, LOCK_EX | LOCK_NB)) { locked = true; break; }
+        poll(NULL, 0, 10);
+    }
+    if (!locked) { display_close(&d); spng_free(&custom_splash); return 0; }
+    unlinkat(dirfd, "done", 0);
+    int flag = openat(dirfd, "custom-active", O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (flag >= 0) close(flag);
+
+    journal = openat(dirfd, "events.jsonl", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+    int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    unlinkat(dirfd, "control.sock", 0);
+    if (listener < 0 || bind(listener, (struct sockaddr *)&addr, sizeof(addr)) ||
+        fchmodat(dirfd, "control.sock", 0600, 0) || listen(listener, 2)) {
+        if (listener >= 0) close(listener);
+        display_close(&d); spng_free(&custom_splash); return 1;
+    }
+    pid_t pid = fork();
+    if (pid < 0) { close(listener); display_close(&d); spng_free(&custom_splash); return 1; }
+    if (pid > 0) { spng_free(&custom_splash); return 0; }
+    setsid();
+    int null = open("/dev/null", O_RDWR | O_CLOEXEC);
+    if (null >= 0) { for (int i = 0; i < 3; i++) dup2(null, i); if (null > 2) close(null); }
+    signal(SIGTERM, signal_stop); signal(SIGINT, signal_stop);
+    event("custom_visible", 0);
+    int notify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if (notify >= 0 && inotify_add_watch(notify, directory, IN_CLOSE_WRITE | IN_MOVED_TO) < 0) {
+        close(notify); notify = -1;
+    }
+    int result = serve(listener, notify, TIMEOUT_MS, false, &d);
+    unlinkat(dirfd, "control.sock", 0); close(listener); spng_free(&custom_splash);
+    return result;
+#endif
+}
 int main(int argc, char **argv) {
     bool test=false; unsigned timeout=TIMEOUT_MS;
     const char *directory="/run/reborn-splash", *socket_path=SOCKET_PATH;
@@ -522,8 +680,11 @@ int main(int argc, char **argv) {
         return hide_console();
     } else if (argc==2 && !strcmp(argv[1],"--failed")) {
         return failed_screen();
+    } else if (argc==3 && !strcmp(argv[1],"--handoff-custom")) {
+        return handoff_custom(argv[2]);
     } else if (argc==2 && !strcmp(argv[1],"--start")) {
         /* Called only after the unchanged offline charger allows normal boot. */
+        (void)spng_load_file(CUSTOM_SPLASH_PATH, BG, &custom_splash);
 #ifdef RB_SPLASH_TEST
     } else if (argc==4 && !strcmp(argv[1],"--test")) {
         test=true; directory=argv[2]; socket_path=argv[3]; timeout=250;
@@ -561,6 +722,10 @@ int main(int argc, char **argv) {
      * while startup is quiet. Without inotify the loop falls back to a poll. */
     int notify=inotify_init1(IN_NONBLOCK|IN_CLOEXEC);
     if (notify>=0 && inotify_add_watch(notify,directory,IN_CLOSE_WRITE|IN_MOVED_TO)<0) { close(notify); notify=-1; }
-    int result=serve(listener,notify,timeout,test);
-    unlinkat(dirfd,"control.sock",0); close(listener); return result;
+    if (custom_splash.pixels) {
+        int flag=openat(dirfd,"custom-active",O_WRONLY|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
+        if (flag>=0) close(flag);
+    }
+    int result=serve(listener,notify,timeout,test,NULL);
+    unlinkat(dirfd,"control.sock",0); close(listener); spng_free(&custom_splash); return result;
 }

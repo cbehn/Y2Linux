@@ -331,6 +331,7 @@ pub const COMMANDS: &[Command] = &[
             "ssh",
             "navidrome",
             "radio",
+            "gifts",
         ]),
         optional(positional("target")),
         optional(positional("value")),

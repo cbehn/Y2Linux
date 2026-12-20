@@ -12,6 +12,9 @@ if [ -d /sys/fs/pstore ]; then
 fi
 /usr/sbin/y2-platform boot-evidence >/dev/null 2>&1 || echo "Y2: previous boot evidence unavailable" >/dev/kmsg
 /usr/libexec/reborn-splash --start >/dev/kmsg 2>&1 || :
+if [ -f /data/boot/splash.png ]; then
+    /usr/libexec/reborn-splash --handoff-custom /data/boot/splash.png >/dev/kmsg 2>&1 || :
+fi
 /etc/init.d/rcS >/dev/kmsg 2>&1
 result=$?
 # The stage record (boot history, several KiB) is in /data/system/platform/boot.json;

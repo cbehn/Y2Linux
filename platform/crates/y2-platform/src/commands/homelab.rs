@@ -1,4 +1,4 @@
-//! Thin Y2Allen companion IPC bridge (`y2-platform homelab <status|travel|cron|setup|tailscale|ssh|navidrome|radio>`).
+//! Thin Y2Allen companion IPC bridge (`y2-platform homelab <status|travel|cron|setup|tailscale|ssh|navidrome|radio|gifts>`).
 // SPDX-License-Identifier: GPL-2.0-only
 use super::Command;
 use crate::reply::{Failure, Outcome, Reply};
@@ -47,6 +47,7 @@ pub fn route(args: &[&str]) -> Option<Command> {
         "ssh",
         "navidrome",
         "radio",
+        "gifts",
     ]
     .contains(action)
     {
@@ -111,6 +112,7 @@ fn run_inner(
         "ssh" => run_ssh(root, target.unwrap_or("status"), value),
         "navidrome" => run_navidrome(root, target.unwrap_or("status"), value, extra),
         "radio" => run_radio(root, target.unwrap_or("status"), value, extra),
+        "gifts" => run_gifts(root, target.unwrap_or("list"), value, extra),
         _ => Err(Failure::value("unknown_homelab_action")),
     }
 }
@@ -230,6 +232,17 @@ fn run_radio(root: &Root, action: &str, arg1: Option<&str>, arg2: Option<&str>) 
             relay_companion(root, &[COMPANION, "radio", "set", key, val], 5.0)
         }
         _ => Err(Failure::value("radio_arguments_invalid")),
+    }
+}
+
+fn run_gifts(root: &Root, action: &str, arg1: Option<&str>, arg2: Option<&str>) -> Outcome {
+    match (action, arg1, arg2) {
+        ("check", None, None) => relay_companion(root, &[COMPANION, "gifts", "check"], 30.0),
+        ("list", None, None) => relay_companion(root, &[COMPANION, "gifts", "list"], 5.0),
+        ("mark-seen", Some(drop_id), None) => {
+            relay_companion(root, &[COMPANION, "gifts", "mark-seen", drop_id], 5.0)
+        }
+        _ => Err(Failure::value("gifts_arguments_invalid")),
     }
 }
 
@@ -403,6 +416,56 @@ mod tests {
         assert!(set_reply.stdout.contains("\"auto_reconnect\":false"));
 
         assert!(route(&["homelab", "setup", "start", "radio"]).is_some());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn gifts_routes_check_list_and_mark_seen() {
+        let dir = std::env::temp_dir().join(format!("y2-homelab-gifts-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let root = Root::fixture(&dir).with_answers(vec![
+            (
+                vec![COMPANION.to_string(), "gifts".to_string(), "check".to_string()],
+                CmdOutcome {
+                    ok: true,
+                    reason: None,
+                    output: Some(r#"{"time_valid":true,"drops":[]}"#.to_string()),
+                },
+            ),
+            (
+                vec![COMPANION.to_string(), "gifts".to_string(), "list".to_string()],
+                CmdOutcome {
+                    ok: true,
+                    reason: None,
+                    output: Some(r#"{"time_valid":true,"drops":[]}"#.to_string()),
+                },
+            ),
+            (
+                vec![
+                    COMPANION.to_string(),
+                    "gifts".to_string(),
+                    "mark-seen".to_string(),
+                    "ch01-xmas".to_string(),
+                ],
+                CmdOutcome {
+                    ok: true,
+                    reason: None,
+                    output: Some(r#"{"time_valid":true,"unseen_count":0,"drops":[]}"#.to_string()),
+                },
+            ),
+        ]);
+
+        let check_reply = route(&["homelab", "gifts", "check"]).unwrap()(&root).unwrap();
+        assert_eq!(check_reply.code, 0);
+        assert!(check_reply.stdout.contains("\"time_valid\":true"));
+
+        let list_reply = route(&["homelab", "gifts", "list"]).unwrap()(&root).unwrap();
+        assert_eq!(list_reply.code, 0);
+
+        let seen_reply =
+            route(&["homelab", "gifts", "mark-seen", "ch01-xmas"]).unwrap()(&root).unwrap();
+        assert_eq!(seen_reply.code, 0);
+        assert!(seen_reply.stdout.contains("\"unseen_count\":0"));
         let _ = fs::remove_dir_all(&dir);
     }
 }
