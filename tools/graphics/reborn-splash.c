@@ -36,6 +36,7 @@
 #include "splash_png.h"
 
 #define CUSTOM_SPLASH_PATH "/data/boot/splash.png"
+#define STAGED_SPLASH_PATH "/run/reborn-splash/splash.png"
 #define SOCKET_PATH "/run/reborn-splash/control.sock"
 #define TIMEOUT_MS 60000
 #define HANDOFF_MS 3000
@@ -683,8 +684,12 @@ int main(int argc, char **argv) {
     } else if (argc==3 && !strcmp(argv[1],"--handoff-custom")) {
         return handoff_custom(argv[2]);
     } else if (argc==2 && !strcmp(argv[1],"--start")) {
-        /* Called only after the unchanged offline charger allows normal boot. */
-        (void)spng_load_file(CUSTOM_SPLASH_PATH, BG, &custom_splash);
+        /* Called only after the unchanged offline charger allows normal boot.
+         * Prefer initramfs-staged /run/reborn-splash/splash.png so custom art
+         * renders on the very first splash frame without flashing "reborn". */
+        if (spng_load_file(STAGED_SPLASH_PATH, BG, &custom_splash) != 0)
+            (void)spng_load_file(CUSTOM_SPLASH_PATH, BG, &custom_splash);
+        (void)unlink(STAGED_SPLASH_PATH);
 #ifdef RB_SPLASH_TEST
     } else if (argc==4 && !strcmp(argv[1],"--test")) {
         test=true; directory=argv[2]; socket_path=argv[3]; timeout=250;
