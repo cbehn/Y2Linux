@@ -34,6 +34,7 @@
 #include <xf86drmMode.h>
 #include "reborn-splash-mark.h"
 #include "splash_png.h"
+#include "default-splash-art.h"
 
 #define CUSTOM_SPLASH_PATH "/data/boot/splash.png"
 #define STAGED_SPLASH_PATH "/run/reborn-splash/splash.png"
@@ -48,6 +49,10 @@ static int dirfd = -1, devfd = -1, logfd = -1, journal = -1;
 static unsigned log_bytes, sequence;
 static volatile sig_atomic_t stopped;
 static spng_image custom_splash;
+static bool custom_from_file;
+static uint32_t custom_bg = BG;
+static uint32_t custom_bar_track = RB_BAR_TRACK;
+static uint32_t custom_bar_fill = RB_BAR_FILL;
 static uint64_t now_ms(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -235,21 +240,67 @@ static uint32_t mix(uint32_t from, uint32_t to, unsigned level /* 0..255 */) {
     }
     return out;
 }
+static void pick_custom_bar_colors(const spng_image *img) {
+    /* Sample the horizontal band where the loading bar sits so the bar has
+     * clean contrast on both light (e.g. #C7DAEB Y2Allen) and dark splashes. */
+    uint64_t lum_sum = 0, count = 0;
+    unsigned y0 = RB_BAR_Y < img->height ? RB_BAR_Y : 0;
+    unsigned y1 = RB_BAR_Y + RB_BAR_H;
+    if (y1 > img->height) y1 = img->height;
+    unsigned x0 = RB_BAR_X < img->width ? RB_BAR_X : 0;
+    unsigned x1 = RB_BAR_X + RB_BAR_W;
+    if (x1 > img->width) x1 = img->width;
+    for (unsigned y = y0; y < y1; y++) {
+        for (unsigned x = x0; x < x1; x++) {
+            uint32_t p = img->pixels[(size_t)y * img->width + x];
+            unsigned r = (p >> 16) & 0xff, g = (p >> 8) & 0xff, b = p & 0xff;
+            lum_sum += (r * 2126u + g * 7152u + b * 722u) / 10000u;
+            count++;
+        }
+    }
+    unsigned avg_lum = count ? (unsigned)(lum_sum / count) : 0;
+    if (img->pixels && img->width > 0 && img->height > 0)
+        custom_bg = img->pixels[0];
+    if (avg_lum >= 128) {
+        custom_bar_track = Y2_DEFAULT_SPLASH_BAR_TRACK;
+        custom_bar_fill = Y2_DEFAULT_SPLASH_BAR_FILL;
+    } else {
+        custom_bar_track = RB_BAR_TRACK;
+        custom_bar_fill = RB_BAR_FILL;
+    }
+}
+static uint32_t custom_bg_pixel(const Display *d, unsigned x, unsigned y) {
+    if (custom_splash.pixels) {
+        unsigned ox = d->width > custom_splash.width ? (d->width - custom_splash.width) / 2 : 0;
+        unsigned oy = d->height > custom_splash.height ? (d->height - custom_splash.height) / 2 : 0;
+        if (x >= ox && y >= oy && x - ox < custom_splash.width && y - oy < custom_splash.height)
+            return custom_splash.pixels[(size_t)(y - oy) * custom_splash.width + (x - ox)];
+    }
+    return custom_bg;
+}
 /* The hairline track with its fill from the left and a small leading dot; the
  * leading pixel is blended so the fill advances smoothly in sub-pixel steps.
- * The rows around the bar are cleared first so the dot leaves no trail. */
+ * The rows around the bar are restored from the background (or custom splash
+ * pixels so vignettes are preserved cleanly) so the dot leaves no trail. */
 static void bar(Display *d, unsigned shown) {
     unsigned ox = (d->width - 480) / 2, oy = (d->height - 360) / 2;
     unsigned whole = shown / FILL_UNIT, fraction = shown % FILL_UNIT;
+    uint32_t track_col = custom_splash.pixels ? custom_bar_track : RB_BAR_TRACK;
+    uint32_t fill_col = custom_splash.pixels ? custom_bar_fill : RB_BAR_FILL;
     unsigned top = RB_BAR_Y - 2, bottom = RB_BAR_Y + RB_BAR_H + 2;
     for (unsigned row = top; row < bottom; row++) {
         uint32_t *p = (uint32_t *)(d->pixels + (size_t)(oy + row) * d->pitch) + ox + RB_BAR_X - 3;
-        for (unsigned x = 0; x < RB_BAR_W + 6; x++) p[x] = BG;
+        if (custom_splash.pixels) {
+            for (unsigned x = 0; x < RB_BAR_W + 6; x++)
+                p[x] = custom_bg_pixel(d, ox + RB_BAR_X - 3 + x, oy + row);
+        } else {
+            for (unsigned x = 0; x < RB_BAR_W + 6; x++) p[x] = BG;
+        }
     }
     for (unsigned row = 0; row < RB_BAR_H; row++) {
         uint32_t *p = (uint32_t *)(d->pixels + (size_t)(oy + RB_BAR_Y + row) * d->pitch) + ox + RB_BAR_X;
         for (unsigned x = 0; x < RB_BAR_W; x++)
-            p[x] = x < whole ? RB_BAR_FILL : x == whole && fraction ? mix(RB_BAR_TRACK, RB_BAR_FILL, fraction) : RB_BAR_TRACK;
+            p[x] = x < whole ? fill_col : x == whole && fraction ? mix(track_col, fill_col, fraction) : track_col;
     }
     if (whole < 3 || whole >= RB_BAR_W) return;
     /* The dot is hard-edged pixels (offset, width per row), the same table
@@ -257,7 +308,7 @@ static void bar(Display *d, unsigned shown) {
     static const unsigned char dot[6][2] = {{2, 2}, {1, 4}, {0, 6}, {0, 6}, {1, 4}, {2, 2}};
     for (unsigned row = 0; row < 6; row++) {
         uint32_t *p = (uint32_t *)(d->pixels + (size_t)(oy + RB_BAR_Y - 2 + row) * d->pitch) + ox + RB_BAR_X + whole - 3 + dot[row][0];
-        for (unsigned x = 0; x < dot[row][1]; x++) p[x] = RB_BAR_FILL;
+        for (unsigned x = 0; x < dot[row][1]; x++) p[x] = fill_col;
     }
 }
 static void status(Display *d, unsigned phase) {
@@ -280,11 +331,13 @@ static void blit_custom(Display *d, const spng_image *img) {
 }
 static void draw(Display *d, const Progress *p, bool failure) {
     if (!d->pixels || d->width < 320 || d->height < 240) return;
-    rect(d, 0, 0, d->width, d->height, BG);
     if (!failure && custom_splash.pixels) {
+        rect(d, 0, 0, d->width, d->height, custom_bg);
         blit_custom(d, &custom_splash);
+        if (d->width >= 480 && d->height >= 360) bar(d, p->shown);
         return;
     }
+    rect(d, 0, 0, d->width, d->height, BG);
     if (d->width < 480 || d->height < 360) return;
     blit(d, &rb_mark);
     if (failure) {
@@ -401,7 +454,7 @@ static int serve(int listener, int notify, unsigned timeout, bool test, Display 
             if (!released) draw(&d,&progress,true);
         }
         /* The bar only redraws while it is still moving toward a milestone. */
-        bool animating=!released && !failure && painted && !custom_splash.pixels && progress.shown<progress.target;
+        bool animating=!released && !failure && painted && progress.shown<progress.target;
         if (animating && now>=tick) {
             progress_step(&progress); bar(&d,progress.shown); tick=now+TICK_MS;
             animating=progress.shown<progress.target;
@@ -438,9 +491,9 @@ static int serve(int listener, int notify, unsigned timeout, bool test, Display 
                         unsigned before=progress.phase; bool failed=failure;
                         progress_finish(&progress); failure=false; check_phase=false;
                         if (painted && failed) draw(&d,&progress,false);
-                        else if (painted && !custom_splash.pixels) {
+                        else if (painted) {
                             bar(&d,progress.shown);
-                            if (label_changed(before,progress.phase)) status(&d,progress.phase);
+                            if (!custom_splash.pixels && label_changed(before,progress.phase)) status(&d,progress.phase);
                         }
                     }
                     /* A timed-out renderer can still own DRM master. Accept
@@ -525,6 +578,8 @@ static int handoff_custom(const char *png_path) {
     /* Decode completely before touching sockets or DRM so any missing or bad
      * PNG silently leaves the running default splash intact. */
     if (spng_load_file(png_path, BG, &custom_splash)) return 0;
+    custom_from_file = true;
+    pick_custom_bar_colors(&custom_splash);
 
     const char *directory = "/run/reborn-splash";
     const char *socket_path = SOCKET_PATH;
@@ -685,10 +740,18 @@ int main(int argc, char **argv) {
         return handoff_custom(argv[2]);
     } else if (argc==2 && !strcmp(argv[1],"--start")) {
         /* Called only after the unchanged offline charger allows normal boot.
-         * Prefer initramfs-staged /run/reborn-splash/splash.png so custom art
-         * renders on the very first splash frame without flashing "reborn". */
-        if (spng_load_file(STAGED_SPLASH_PATH, BG, &custom_splash) != 0)
-            (void)spng_load_file(CUSTOM_SPLASH_PATH, BG, &custom_splash);
+         * Prefer a user/staged splash PNG; otherwise render the compiled-in
+         * Y2Allen splash-01 default immediately without waiting for Y2DATA or
+         * flashing the upstream "reborn" wordmark. */
+        if (spng_load_file(STAGED_SPLASH_PATH, BG, &custom_splash) == 0 ||
+            spng_load_file(CUSTOM_SPLASH_PATH, BG, &custom_splash) == 0) {
+            custom_from_file = true;
+            pick_custom_bar_colors(&custom_splash);
+        } else if (spng_decode(y2_default_splash_png, sizeof(y2_default_splash_png),
+                               Y2_DEFAULT_SPLASH_BG, &custom_splash) == 0) {
+            custom_from_file = false;
+            pick_custom_bar_colors(&custom_splash);
+        }
         (void)unlink(STAGED_SPLASH_PATH);
 #ifdef RB_SPLASH_TEST
     } else if (argc==4 && !strcmp(argv[1],"--test")) {
@@ -727,7 +790,7 @@ int main(int argc, char **argv) {
      * while startup is quiet. Without inotify the loop falls back to a poll. */
     int notify=inotify_init1(IN_NONBLOCK|IN_CLOEXEC);
     if (notify>=0 && inotify_add_watch(notify,directory,IN_CLOSE_WRITE|IN_MOVED_TO)<0) { close(notify); notify=-1; }
-    if (custom_splash.pixels) {
+    if (custom_splash.pixels && custom_from_file) {
         int flag=openat(dirfd,"custom-active",O_WRONLY|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
         if (flag>=0) close(flag);
     }
