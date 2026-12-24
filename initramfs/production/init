@@ -75,6 +75,7 @@ rescue() {
     y2_stage rescue
     echo "<3>Y2RESCUE: $*; staying in rescue" > /dev/kmsg
     [ ! -c /dev/pmsg0 ] || echo "rescue $*" > /dev/pmsg0
+    [ ! -w /sys/class/backlight/y2-backlight/bl_power ] || echo 0 > /sys/class/backlight/y2-backlight/bl_power 2>/dev/null || :
     {
         printf '\033[2J\033[H'
         echo 'Y2Linux STORAGE06 RESCUE'

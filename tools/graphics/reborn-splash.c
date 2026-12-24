@@ -559,6 +559,25 @@ static bool normal_metadata(const char *s) {
     int valid,mode,reason,offline;
     return sscanf(s,"valid=%d boot_mode=%d boot_reason=%d offline=%d",&valid,&mode,&reason,&offline)==4 && valid==1 && offline==0;
 }
+static bool cmdline_has_token(const char *token) {
+    char b[512] = {0};
+    int fd = open("/proc/cmdline", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    ssize_t n = read(fd, b, sizeof(b) - 1);
+    close(fd);
+    if (n <= 0) return false;
+    size_t len = (size_t)n;
+    while (len && (b[len - 1] == '\n' || b[len - 1] == '\r')) b[--len] = 0;
+    size_t tlen = strlen(token);
+    char *p = b;
+    while ((p = strstr(p, token)) != NULL) {
+        bool left_ok = (p == b) || p[-1] == ' ';
+        bool right_ok = (p[tlen] == 0) || p[tlen] == ' ';
+        if (left_ok && right_ok) return true;
+        p += tlen;
+    }
+    return false;
+}
 static int hide_console(void) {
     int tty=open("/dev/tty0",O_RDWR|O_CLOEXEC);
     if (tty<0 || ioctl(tty,KDSETMODE,KD_GRAPHICS)) { event("console_suppression_failed",errno); if(tty>=0)close(tty); return 1; }
@@ -735,7 +754,13 @@ int main(int argc, char **argv) {
         /* No DRM owner/process is started until the charger/voltage gate permits
          * normal boot. Low-battery normal entries still use offline charging. */
         logfd=open("/dev/kmsg",O_WRONLY|O_CLOEXEC);
-        return hide_console();
+        int rc = hide_console();
+        /* Darken the panel before y2-platform-start loads mediatek-drm.ko so
+         * parking LK's DSI stream never flashes colour noise/static and does
+         * not arm the kernel's 3 s relight timer while Y2DATA is discovered. */
+        if (!cmdline_has_token("y2.recovery=1") && !cmdline_has_token("y2.rescue=1"))
+            light("4\n");
+        return rc;
     } else if (argc==2 && !strcmp(argv[1],"--failed")) {
         return failed_screen();
     } else if (argc==3 && !strcmp(argv[1],"--handoff-custom")) {
