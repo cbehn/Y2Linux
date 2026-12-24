@@ -106,7 +106,6 @@ esac
 # This process stays in the RAM rescue environment for a charger-triggered
 # boot. It cannot reach root/data discovery until intentional normal power-on.
 /sbin/y2-offline-charge || rescue 'offline charging decision failed'
-if [ -x /sbin/reborn-splash ]; then /sbin/reborn-splash --start || :; fi
 echo 1 > /sys/firmware/y2_boot/normal_boot || rescue 'normal peripheral handover failed'
 # Rescue charging uses the lowest OPP; the normal platform adapts to load.
 if [ -w /sys/devices/system/cpu/cpufreq/policy0/scaling_governor ]; then
@@ -143,6 +142,13 @@ done
 # installs or restores it (OTA-35), this rescue only routes there.
 mount -t ext4 -o ro,noload "$datadev" /newdata || rescue 'update data preflight mount'
 [ "$(cat /newdata/.y2data-schema 2>/dev/null)" = 1 ] || rescue 'update data schema'
+# Start the splash after Y2DATA is readable so a custom /data/boot/splash.png
+# renders on the very first frame without ever flashing the default splash.
+if [ -f /newdata/boot/splash.png ] && [ ! -L /newdata/boot/splash.png ]; then
+    mkdir -p /run/reborn-splash
+    cp /newdata/boot/splash.png /run/reborn-splash/splash.png 2>/dev/null || :
+fi
+if [ -x /sbin/reborn-splash ]; then /sbin/reborn-splash --start || :; fi
 update_record=0
 if [ -e /newdata/updates/state.json ] || [ -L /newdata/updates/state.json ]; then
     /sbin/y2-update-core boot-needed

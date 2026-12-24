@@ -38,6 +38,7 @@
 
 #define CUSTOM_SPLASH_PATH "/data/boot/splash.png"
 #define STAGED_SPLASH_PATH "/run/reborn-splash/splash.png"
+#define Y2_CUSTOM_BAR_Y 224u
 #define SOCKET_PATH "/run/reborn-splash/control.sock"
 #define TIMEOUT_MS 60000
 #define HANDOFF_MS 3000
@@ -244,8 +245,8 @@ static void pick_custom_bar_colors(const spng_image *img) {
     /* Sample the horizontal band where the loading bar sits so the bar has
      * clean contrast on both light (e.g. #C7DAEB Y2Allen) and dark splashes. */
     uint64_t lum_sum = 0, count = 0;
-    unsigned y0 = RB_BAR_Y < img->height ? RB_BAR_Y : 0;
-    unsigned y1 = RB_BAR_Y + RB_BAR_H;
+    unsigned y0 = Y2_CUSTOM_BAR_Y < img->height ? Y2_CUSTOM_BAR_Y : 0;
+    unsigned y1 = Y2_CUSTOM_BAR_Y + RB_BAR_H;
     if (y1 > img->height) y1 = img->height;
     unsigned x0 = RB_BAR_X < img->width ? RB_BAR_X : 0;
     unsigned x1 = RB_BAR_X + RB_BAR_W;
@@ -287,7 +288,8 @@ static void bar(Display *d, unsigned shown) {
     unsigned whole = shown / FILL_UNIT, fraction = shown % FILL_UNIT;
     uint32_t track_col = custom_splash.pixels ? custom_bar_track : RB_BAR_TRACK;
     uint32_t fill_col = custom_splash.pixels ? custom_bar_fill : RB_BAR_FILL;
-    unsigned top = RB_BAR_Y - 2, bottom = RB_BAR_Y + RB_BAR_H + 2;
+    unsigned bar_y = custom_splash.pixels ? Y2_CUSTOM_BAR_Y : RB_BAR_Y;
+    unsigned top = bar_y - 2, bottom = bar_y + RB_BAR_H + 2;
     for (unsigned row = top; row < bottom; row++) {
         uint32_t *p = (uint32_t *)(d->pixels + (size_t)(oy + row) * d->pitch) + ox + RB_BAR_X - 3;
         if (custom_splash.pixels) {
@@ -298,7 +300,7 @@ static void bar(Display *d, unsigned shown) {
         }
     }
     for (unsigned row = 0; row < RB_BAR_H; row++) {
-        uint32_t *p = (uint32_t *)(d->pixels + (size_t)(oy + RB_BAR_Y + row) * d->pitch) + ox + RB_BAR_X;
+        uint32_t *p = (uint32_t *)(d->pixels + (size_t)(oy + bar_y + row) * d->pitch) + ox + RB_BAR_X;
         for (unsigned x = 0; x < RB_BAR_W; x++)
             p[x] = x < whole ? fill_col : x == whole && fraction ? mix(track_col, fill_col, fraction) : track_col;
     }
@@ -307,7 +309,7 @@ static void bar(Display *d, unsigned shown) {
      * Reborn's boot screen draws, so the hand-off is pixel-identical. */
     static const unsigned char dot[6][2] = {{2, 2}, {1, 4}, {0, 6}, {0, 6}, {1, 4}, {2, 2}};
     for (unsigned row = 0; row < 6; row++) {
-        uint32_t *p = (uint32_t *)(d->pixels + (size_t)(oy + RB_BAR_Y - 2 + row) * d->pitch) + ox + RB_BAR_X + whole - 3 + dot[row][0];
+        uint32_t *p = (uint32_t *)(d->pixels + (size_t)(oy + bar_y - 2 + row) * d->pitch) + ox + RB_BAR_X + whole - 3 + dot[row][0];
         for (unsigned x = 0; x < dot[row][1]; x++) p[x] = fill_col;
     }
 }
