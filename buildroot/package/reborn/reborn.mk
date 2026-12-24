@@ -47,6 +47,7 @@ define REBORN_INSTALL_TARGET_CMDS
 	rm -rf $(TARGET_DIR)/usr/share/reborn/skins
 	mkdir -p $(TARGET_DIR)/usr/share/reborn/skins
 	cp -a $(@D)/skins/. $(TARGET_DIR)/usr/share/reborn/skins/
+	rm -rf $(TARGET_DIR)/usr/share/reborn/skins/gilded-grove $(TARGET_DIR)/usr/share/reborn/skins/neon
 	find $(TARGET_DIR)/usr/share/reborn/skins -type d -exec chmod 0755 {} +
 	find $(TARGET_DIR)/usr/share/reborn/skins -type f -exec chmod 0644 {} +
 	# Shipped headphone profiles (AutoEq); more go in EQ on the media storage.
